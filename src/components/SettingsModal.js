@@ -1,139 +1,271 @@
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Modal, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
   Switch,
-  ScrollView 
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
+import { useSettings } from '../context/SettingsContext';
 
 export default function SettingsModal({ visible, onClose }) {
-  const [volume, setVolume] = useState(0.7);
-  const [music, setMusic] = useState(0.5);
-  const [darkMode, setDarkMode] = useState(false);
-  const [language, setLanguage] = useState('english');
-  const [notifications, setNotifications] = useState(true);
+  const {
+    volume, setVolume,
+    music, setMusic,
+    darkMode, setDarkMode,
+    language, setLanguage,
+    notifications, setNotifications,
+  } = useSettings();
 
+  const [currentPage, setCurrentPage] = useState('main'); // 'main', 'about', 'catcare'
+
+  const getText = (english, estonian) => {
+    return language === 'estonian' ? estonian : english;
+  };
+
+  const bg = darkMode ? '#2C2C2C' : '#FFFFFF';
+  const textColor = darkMode ? '#FFFFFF' : '#333333';
+  const subTextColor = darkMode ? '#AAAAAA' : '#666666';
+  const borderColor = darkMode ? '#555555' : '#E0E0E0';
+
+  // ─── ABOUT PAGE ───────────────────────────────────────────
+  if (currentPage === 'about') {
+    return (
+      <Modal visible={visible} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={[styles.modalContent, { backgroundColor: bg }]}>
+            <View style={styles.header}>
+              <TouchableOpacity onPress={() => setCurrentPage('main')}>
+                <Ionicons name="arrow-back" size={28} color={textColor} />
+              </TouchableOpacity>
+              <Text style={[styles.title, { color: textColor }]}>
+                {getText('About', 'Info')}
+              </Text>
+              <TouchableOpacity onPress={onClose}>
+                <Ionicons name="close" size={28} color={textColor} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              <Text style={[styles.aboutText, { color: textColor }]}>
+                {getText(
+                  '🐱 Cat Shelter Care\n\nVersion 1.0\n\nThis app helps shelter cats find loving homes while teaching responsible pet care.\n\nDeveloped by: [Your Name]\n\nIn partnership with: [Shelter Name]\n\n© 2025 All rights reserved.',
+                  '🐱 Varjupaiga Kasside Hooldus\n\nVersioon 1.0\n\nSee rakendus aitab varjupaiga kassidel leida armastavaid kodusid.\n\nArendaja: [Sinu Nimi]\n\nKoostöös: [Varjupaiga Nimi]\n\n© 2025 Kõik õigused kaitstud.'
+                )}
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  // ─── CAT CARE PAGE ────────────────────────────────────────
+  if (currentPage === 'catcare') {
+    return (
+      <Modal visible={visible} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={[styles.modalContent, { backgroundColor: bg }]}>
+            <View style={styles.header}>
+              <TouchableOpacity onPress={() => setCurrentPage('main')}>
+                <Ionicons name="arrow-back" size={28} color={textColor} />
+              </TouchableOpacity>
+              <Text style={[styles.title, { color: textColor }]}>
+                {getText('Cat Care', 'Kassi Hooldus')}
+              </Text>
+              <TouchableOpacity onPress={onClose}>
+                <Ionicons name="close" size={28} color={textColor} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              <Text style={[styles.guideTitle, { color: textColor }]}>
+                {getText('🍽️ Feeding', '🍽️ Toitmine')}
+              </Text>
+              <Text style={[styles.guideText, { color: subTextColor }]}>
+                {getText(
+                  'Feed your cat 2-3 times daily. Always provide fresh water. Avoid chocolate, onions, and garlic.',
+                  'Toida oma kassi 2-3 korda päevas. Anna alati värsket vett. Väldi šokolaadi, sibulat ja küüslauku.'
+                )}
+              </Text>
+
+              <Text style={[styles.guideTitle, { color: textColor }]}>
+                {getText('🧼 Grooming', '🧼 Hooldus')}
+              </Text>
+              <Text style={[styles.guideText, { color: subTextColor }]}>
+                {getText(
+                  'Brush your cat regularly. Trim nails every 2-3 weeks. Clean litter box daily.',
+                  'Harja oma kassi regulaarselt. Lõika küüned iga 2-3 nädala järel. Puhasta liivakast iga päev.'
+                )}
+              </Text>
+
+              <Text style={[styles.guideTitle, { color: textColor }]}>
+                {getText('🏥 Health', '🏥 Tervis')}
+              </Text>
+              <Text style={[styles.guideText, { color: subTextColor }]}>
+                {getText(
+                  'Schedule annual vet checkups. Keep vaccinations up to date. Watch for signs of illness.',
+                  'Broneeri iga-aastased veterinaarikontrollid. Hoia vaktsiinid ajakohasena.'
+                )}
+              </Text>
+
+              <Text style={[styles.guideTitle, { color: textColor }]}>
+                {getText('🎾 Play', '🎾 Mäng')}
+              </Text>
+              <Text style={[styles.guideText, { color: subTextColor }]}>
+                {getText(
+                  'Play with your cat at least 15 minutes daily. Provide toys and scratching posts.',
+                  'Mängi oma kassiga vähemalt 15 minutit päevas. Anna mänguasju ja kriimustusposti.'
+                )}
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  // ─── MAIN SETTINGS PAGE ───────────────────────────────────
   return (
     <Modal
       visible={visible}
-      transparent={true}
+      transparent
       animationType="fade"
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={styles.modalContent}>
+        <View style={[styles.modalContent, { backgroundColor: bg }]}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Settings</Text>
+            <Text style={[styles.title, { color: textColor }]}>
+              {getText('Settings', 'Seaded')}
+            </Text>
             <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={28} color="#333" />
+              <Ionicons name="close" size={28} color={textColor} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Volume Control */}
+            {/* Volume */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Volume</Text>
+              <Text style={[styles.sectionTitle, { color: textColor }]}>
+                {getText('Volume', 'Helitugevus')}: {Math.round(volume * 100)}%
+              </Text>
               <Slider
                 style={styles.slider}
                 minimumValue={0}
                 maximumValue={1}
                 value={volume}
-                onValueChange={setVolume}
+                onValueChange={val => setVolume(val)}
                 minimumTrackTintColor="#FF6B9D"
-                maximumTrackTintColor="#E0E0E0"
+                maximumTrackTintColor={borderColor}
               />
-              <Text style={styles.sliderValue}>{Math.round(volume * 100)}%</Text>
             </View>
 
-            {/* Music Control */}
+            {/* Music */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Music</Text>
+              <Text style={[styles.sectionTitle, { color: textColor }]}>
+                {getText('Music', 'Muusika')}: {Math.round(music * 100)}%
+              </Text>
               <Slider
                 style={styles.slider}
                 minimumValue={0}
                 maximumValue={1}
                 value={music}
-                onValueChange={setMusic}
+                onValueChange={val => setMusic(val)}
                 minimumTrackTintColor="#FF6B9D"
-                maximumTrackTintColor="#E0E0E0"
+                maximumTrackTintColor={borderColor}
               />
-              <Text style={styles.sliderValue}>{Math.round(music * 100)}%</Text>
             </View>
 
-            {/* Dark/Light Mode */}
-            <View style={styles.section}>
-              <View style={styles.row}>
-                <Text style={styles.sectionTitle}>Dark Mode</Text>
-                <Switch
-                  value={darkMode}
-                  onValueChange={setDarkMode}
-                  trackColor={{ false: '#E0E0E0', true: '#FF6B9D' }}
-                  thumbColor="#FFF"
-                />
-              </View>
+            {/* Dark Mode */}
+            <View style={[styles.section, styles.row]}>
+              <Text style={[styles.sectionTitle, { color: textColor }]}>
+                {getText('Dark Mode', 'Tume Režiim')}
+              </Text>
+              <Switch
+                value={darkMode}
+                onValueChange={val => setDarkMode(val)}
+                trackColor={{ false: '#E0E0E0', true: '#FF6B9D' }}
+                thumbColor="#FFF"
+              />
             </View>
 
-            {/* Language Selection */}
+            {/* Language */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Language</Text>
-              <View style={styles.languageButtons}>
-                <TouchableOpacity 
+              <Text style={[styles.sectionTitle, { color: textColor }]}>
+                {getText('Language', 'Keel')}
+              </Text>
+              <View style={styles.langRow}>
+                <TouchableOpacity
                   style={[
-                    styles.languageButton,
-                    language === 'english' && styles.languageButtonActive
+                    styles.langBtn,
+                    { borderColor: language === 'english' ? '#FF6B9D' : borderColor },
+                    language === 'english' && styles.langBtnActive,
                   ]}
                   onPress={() => setLanguage('english')}
                 >
                   <Text style={[
-                    styles.languageText,
-                    language === 'english' && styles.languageTextActive
-                  ]}>English</Text>
+                    styles.langText,
+                    { color: language === 'english' ? '#FF6B9D' : subTextColor }
+                  ]}>
+                    🇬🇧 English
+                  </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[
-                    styles.languageButton,
-                    language === 'estonian' && styles.languageButtonActive
+                    styles.langBtn,
+                    { borderColor: language === 'estonian' ? '#FF6B9D' : borderColor },
+                    language === 'estonian' && styles.langBtnActive,
                   ]}
                   onPress={() => setLanguage('estonian')}
                 >
                   <Text style={[
-                    styles.languageText,
-                    language === 'estonian' && styles.languageTextActive
-                  ]}>Eesti</Text>
+                    styles.langText,
+                    { color: language === 'estonian' ? '#FF6B9D' : subTextColor }
+                  ]}>
+                    🇪🇪 Eesti
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Notifications */}
-            <View style={styles.section}>
-              <View style={styles.row}>
-                <Text style={styles.sectionTitle}>Notifications</Text>
-                <Switch
-                  value={notifications}
-                  onValueChange={setNotifications}
-                  trackColor={{ false: '#E0E0E0', true: '#FF6B9D' }}
-                  thumbColor="#FFF"
-                />
-              </View>
+            <View style={[styles.section, styles.row]}>
+              <Text style={[styles.sectionTitle, { color: textColor }]}>
+                {getText('Notifications', 'Teavitused')}
+              </Text>
+              <Switch
+                value={notifications}
+                onValueChange={val => setNotifications(val)}
+                trackColor={{ false: '#E0E0E0', true: '#FF6B9D' }}
+                thumbColor="#FFF"
+              />
             </View>
 
             {/* Bottom Buttons */}
             <View style={styles.bottomButtons}>
-              <TouchableOpacity style={styles.infoButton}>
-                <Ionicons name="information-circle-outline" size={24} color="#FF6B9D" />
-                <Text style={styles.infoButtonText}>About</Text>
+              <TouchableOpacity
+                style={[styles.infoBtn, { borderColor: '#FF6B9D' }]}
+                onPress={() => setCurrentPage('about')}
+              >
+                <Ionicons name="information-circle-outline" size={22} color="#FF6B9D" />
+                <Text style={styles.infoBtnText}>
+                  {getText('About', 'Info')}
+                </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.infoButton}>
-                <Ionicons name="paw-outline" size={24} color="#FF6B9D" />
-                <Text style={styles.infoButtonText}>Cat Care Guide</Text>
+              <TouchableOpacity
+                style={[styles.infoBtn, { borderColor: '#FF6B9D' }]}
+                onPress={() => setCurrentPage('catcare')}
+              >
+                <Ionicons name="paw-outline" size={22} color="#FF6B9D" />
+                <Text style={styles.infoBtnText}>
+                  {getText('Cat Care', 'Kassi Hooldus')}
+                </Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -146,14 +278,13 @@ export default function SettingsModal({ visible, onClose }) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
     width: '85%',
     maxHeight: '80%',
-    backgroundColor: '#FFF',
     borderRadius: 20,
     padding: 20,
   },
@@ -166,61 +297,49 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
   },
   section: {
-    marginBottom: 25,
+    marginBottom: 24,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   slider: {
     width: '100%',
     height: 40,
-  },
-  sliderValue: {
-    textAlign: 'right',
-    color: '#666',
-    fontSize: 14,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  languageButtons: {
+  langRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  languageButton: {
+  langBtn: {
     flex: 1,
     padding: 12,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#E0E0E0',
     alignItems: 'center',
   },
-  languageButtonActive: {
-    borderColor: '#FF6B9D',
+  langBtnActive: {
     backgroundColor: '#FFF5F7',
   },
-  languageText: {
+  langText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
-  },
-  languageTextActive: {
-    color: '#FF6B9D',
   },
   bottomButtons: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 10,
+    marginTop: 5,
+    marginBottom: 10,
   },
-  infoButton: {
+  infoBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -228,12 +347,27 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#FF6B9D',
-    gap: 8,
+    gap: 6,
   },
-  infoButtonText: {
+  infoBtnText: {
     color: '#FF6B9D',
     fontWeight: '600',
     fontSize: 14,
+  },
+  aboutText: {
+    fontSize: 14,
+    lineHeight: 24,
+    marginBottom: 20,
+  },
+  guideTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 15,
+    marginBottom: 8,
+  },
+  guideText: {
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: 10,
   },
 });
