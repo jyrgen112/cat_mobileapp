@@ -3,19 +3,17 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { SettingsProvider, useSettings } from './src/context/SettingsContext';
-
 import LoadingScreen from './src/screens/LoadingScreen';
 import MainScreen from './src/screens/MainScreen';
 import ShopScreen from './src/screens/ShopScreen';
-import AdoptionScreen from './src/screens/AdoptionScreen';
+import CatsScreen from './src/screens/CatsScreen';   // ← CHANGED
 import GamesScreen from './src/screens/GamesScreen';
 import DonationScreen from './src/screens/DonationScreen';
 
 const Tab = createBottomTabNavigator();
 
-
 function AppNavigator() {
-  const { darkMode } = useSettings();
+  const { darkMode, getText, gameActive } = useSettings();
 
   return (
     <Tab.Navigator
@@ -26,8 +24,8 @@ function AppNavigator() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'Shop') {
             iconName = focused ? 'cart' : 'cart-outline';
-          } else if (route.name === 'Adopt') {
-            iconName = focused ? 'heart' : 'heart-outline';
+          } else if (route.name === 'Cats') {                    // ← CHANGED
+            iconName = focused ? 'paw' : 'paw-outline';          // ← CHANGED
           } else if (route.name === 'Games') {
             iconName = focused ? 'game-controller' : 'game-controller-outline';
           } else if (route.name === 'Donate') {
@@ -38,7 +36,7 @@ function AppNavigator() {
         tabBarActiveTintColor: '#FF6B9D',
         tabBarInactiveTintColor: darkMode ? '#AAAAAA' : 'gray',
         headerShown: false,
-        tabBarStyle: {
+        tabBarStyle: gameActive ? { display: 'none' } : {
           paddingBottom: 10,
           height: 70,
           backgroundColor: darkMode ? '#2C2C2C' : '#FFFFFF',
@@ -58,11 +56,31 @@ function AppNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={MainScreen} />
-      <Tab.Screen name="Shop" component={ShopScreen} />
-      <Tab.Screen name="Adopt" component={AdoptionScreen} />
-      <Tab.Screen name="Games" component={GamesScreen} />
-      <Tab.Screen name="Donate" component={DonationScreen} />
+      <Tab.Screen
+        name="Home"
+        component={MainScreen}
+        options={{ tabBarLabel: getText('Home', 'Kodu') }}
+      />
+      <Tab.Screen
+        name="Shop"
+        component={ShopScreen}
+        options={{ tabBarLabel: getText('Shop', 'Pood') }}
+      />
+      <Tab.Screen
+        name="Cats"                                              
+        component={CatsScreen}                                   // ← CHANGED
+        options={{ tabBarLabel: getText('Cats', 'Kassid') }}     // ← CHANGED
+      />
+      <Tab.Screen
+        name="Games"
+        component={GamesScreen}
+        options={{ tabBarLabel: getText('Games', 'Mängud') }}
+      />
+      <Tab.Screen
+        name="Donate"
+        component={DonationScreen}
+        options={{ tabBarLabel: getText('Donate', 'Anneta') }}
+      />
     </Tab.Navigator>
   );
 }
@@ -77,7 +95,11 @@ export default function App() {
   }, []);
 
   if (isLoading) {
-    return <LoadingScreen />;
+    return (
+      <SettingsProvider>
+        <LoadingScreen />
+      </SettingsProvider>
+    );
   }
 
   return (

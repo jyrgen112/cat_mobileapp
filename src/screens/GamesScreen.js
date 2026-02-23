@@ -2,63 +2,153 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SettingsModal from '../components/SettingsModal';
+import { useSettings } from '../context/SettingsContext';
+import TapTheMiceGame from './games/TapTheMiceGame';
+import CatchToysGame from './games/CatchToysGame';
+import MemoryGame from './games/MemoryGame';
+import MazeGame from './games/MazeGame';
+import GuessMoodGame from './games/GuessMoodGame';
+import MatchCatsGame from './games/MatchCatsGame';
 
 export default function GamesScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [activeGame, setActiveGame] = useState(null);
+  const { darkMode, coins, getText, setGameActive } = useSettings();
+
+  const bg = darkMode ? '#1A1A1A' : '#FFF5F7';
+  const textColor = darkMode ? '#FFF' : '#333';
+  const cardBg = darkMode ? '#2C2C2C' : '#FFF';
+
+  const games = [
+    { id: 'tap_mice',   title: getText('Tap the Mice',   'Taba Hiired'),     emoji: '🐭', ready: true  },
+    { id: 'catch_toys', title: getText('Catch Toys',     'Püüa Mänguasjad'), emoji: '🧶', ready: true  },
+    { id: 'memory',     title: getText('Memory',         'Mälu'),            emoji: '🎴', ready: true  },
+    { id: 'maze',       title: getText('Maze',           'Labürint'),        emoji: '🌀', ready: true  },
+    { id: 'guess_mood', title: getText('Guess Mood',     'Arva Tuju'),       emoji: '😺', ready: true },
+    { id: 'match_cats', title: getText('Match Cats',     'Sobita Kassid'),   emoji: '🐱', ready: true },
+  ];
+
+  const goBack = () => {
+    setActiveGame(null);
+    setGameActive(false);
+  };
+
+  // Full screen game overlay - covers nav bar too
+  if (activeGame === 'tap_mice') {
+    return (
+      <View style={styles.fullScreen}>
+        <TapTheMiceGame onBack={goBack} />
+      </View>
+    );
+  }
+  if (activeGame === 'catch_toys') {
+    return (
+      <View style={styles.fullScreen}>
+        <CatchToysGame onBack={goBack} />
+      </View>
+    );
+  }
+  if (activeGame === 'memory') {
+    return (
+      <View style={styles.fullScreen}>
+        <MemoryGame onBack={goBack} />
+      </View>
+    );
+  }
+  if (activeGame === 'maze') {
+    return (
+      <View style={styles.fullScreen}>
+        <MazeGame onBack={goBack} />
+      </View>
+    );
+  }
+  if (activeGame === 'guess_mood') {
+    return (
+      <View style={styles.fullScreen}>
+        <GuessMoodGame onBack={() => { setActiveGame(null); setGameActive(false); }} />
+      </View>
+    );
+  }
+  if (activeGame === 'match_cats') {
+    return (
+      <View style={styles.fullScreen}>
+        <MatchCatsGame onBack={goBack} />
+      </View>
+    );
+  }
 
   return (
-    <ScrollView style={styles.container}>
-      <TouchableOpacity 
+    <View style={[styles.container, { backgroundColor: bg }]}>
+      {/* Settings button */}
+      <TouchableOpacity
         style={styles.settingsButton}
         onPress={() => setSettingsVisible(true)}
       >
-        <Ionicons name="settings-outline" size={28} color="#111" />
+        <Ionicons name="settings-outline" size={28} color={textColor} />
       </TouchableOpacity>
 
-      <Text style={styles.title}>🎮 Games</Text>
-      <Text style={styles.subtitle}>Play with your cat</Text>
-      
-      <View style={styles.gameGrid}>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>🐭</Text>
-          <Text style={styles.gameTitle}>Tap the Mice</Text>
-        </View>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>🧶</Text>
-          <Text style={styles.gameTitle}>Catch Toys</Text>
-        </View>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>🎴</Text>
-          <Text style={styles.gameTitle}>Memory</Text>
-        </View>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>🌀</Text>
-          <Text style={styles.gameTitle}>Maze</Text>
-        </View>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>😺</Text>
-          <Text style={styles.gameTitle}>Guess Mood</Text>
-        </View>
-        <View style={styles.gameCard}>
-          <Text style={styles.gameEmoji}>🐱</Text>
-          <Text style={styles.gameTitle}>Match Cats</Text>
-        </View>
+      {/* Coin display */}
+      <View style={styles.coinContainer}>
+        <Text style={[styles.coinText, { color: textColor }]}>🪙 {coins}</Text>
       </View>
 
-      <SettingsModal 
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={[styles.title, { color: textColor }]}>🎮 {getText('Games', 'Mängud')}</Text>
+        <Text style={[styles.subtitle, { color: textColor }]}>
+          {getText('Play to earn coins!', 'Mängi et münte teenida!')}
+        </Text>
+
+        <View style={styles.gameGrid}>
+          {games.map(game => (
+            <TouchableOpacity
+              key={game.id}
+              style={[
+                styles.gameCard,
+                { backgroundColor: cardBg },
+                !game.ready && styles.gameCardLocked,
+              ]}
+              onPress={() => {
+                if (game.ready) {
+                  setActiveGame(game.id);
+                  setGameActive(true);
+                }
+              }}
+              activeOpacity={game.ready ? 0.7 : 1}
+            >
+              <Text style={styles.gameEmoji}>{game.emoji}</Text>
+              <Text style={[styles.gameTitle, { color: textColor }]}>
+                {game.title}
+              </Text>
+              {!game.ready && (
+                <Text style={styles.comingSoonBadge}>
+                  {getText('Coming Soon', 'Tulemas')}
+                </Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+
+      <SettingsModal
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
       />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Full screen overlay that covers the nav bar
+  fullScreen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 999,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#FFF5F7',
-    padding: 20,
-    paddingTop: 60,
   },
   settingsButton: {
     position: 'absolute',
@@ -71,26 +161,43 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#111',
   },
+  coinContainer: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    zIndex: 100,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#111',
+  },
+  coinText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  scrollContent: {
+    padding: 20,
+    paddingTop: 100,
+    paddingBottom: 120,
+  },
   title: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
-    marginBottom: 30,
+    marginBottom: 24,
   },
   gameGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginTop: 20,
   },
   gameCard: {
     width: '48%',
-    backgroundColor: '#FFF',
     padding: 20,
     borderRadius: 15,
     alignItems: 'center',
@@ -101,6 +208,9 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  gameCardLocked: {
+    opacity: 0.5,
+  },
   gameEmoji: {
     fontSize: 40,
     marginBottom: 10,
@@ -108,7 +218,12 @@ const styles = StyleSheet.create({
   gameTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
     textAlign: 'center',
+  },
+  comingSoonBadge: {
+    marginTop: 6,
+    fontSize: 11,
+    color: '#FF6B9D',
+    fontWeight: '600',
   },
 });

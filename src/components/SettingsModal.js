@@ -52,7 +52,7 @@ export default function SettingsModal({ visible, onClose }) {
             <ScrollView>
               <Text style={[styles.aboutText, { color: textColor }]}>
                 {getText(
-                  '🐱 Cat Shelter Care\n\nVersion 1.0\n\nThis app helps shelter cats find loving homes while teaching responsible pet care.\n\nDeveloped by: [Your Name]\n\nIn partnership with: [Shelter Name]\n\n© 2025 All rights reserved.',
+                  '🐱 Cat Shelter Care\n\nVersion 0.1\n\nThis app helps shelter cats find loving homes while teaching responsible pet care.\n\nDeveloped by: [Your Name]\n\nIn partnership with: [Shelter Name]\n\n© 2025 All rights reserved.',
                   '🐱 Varjupaiga Kasside Hooldus\n\nVersioon 1.0\n\nSee rakendus aitab varjupaiga kassidel leida armastavaid kodusid.\n\nArendaja: [Sinu Nimi]\n\nKoostöös: [Varjupaiga Nimi]\n\n© 2025 Kõik õigused kaitstud.'
                 )}
               </Text>
