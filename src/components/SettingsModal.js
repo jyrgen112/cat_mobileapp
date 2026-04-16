@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,17 @@ export default function SettingsModal({ visible, onClose }) {
 
   const [currentPage, setCurrentPage] = useState('main'); // 'main', 'about', 'catcare'
 
+  const handleClose = () => {
+    setCurrentPage('main');
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      setCurrentPage('main');
+    }
+  }, [visible]);
+
   const getText = (english, estonian) => {
     return language === 'estonian' ? estonian : english;
   };
@@ -32,10 +43,12 @@ export default function SettingsModal({ visible, onClose }) {
   const subTextColor = darkMode ? '#AAAAAA' : '#666666';
   const borderColor = darkMode ? '#555555' : '#E0E0E0';
 
+  if (!visible) return null;
+
   // ─── ABOUT PAGE ───────────────────────────────────────────
   if (currentPage === 'about') {
     return (
-      <Modal visible={visible} transparent animationType="fade">
+      <Modal visible transparent animationType="fade" onRequestClose={handleClose}>
         <View style={styles.overlay}>
           <View style={[styles.modalContent, { backgroundColor: bg }]}>
             <View style={styles.header}>
@@ -45,7 +58,7 @@ export default function SettingsModal({ visible, onClose }) {
               <Text style={[styles.title, { color: textColor }]}>
                 {getText('About', 'Info')}
               </Text>
-              <TouchableOpacity onPress={onClose}>
+              <TouchableOpacity onPress={handleClose}>
                 <Ionicons name="close" size={28} color={textColor} />
               </TouchableOpacity>
             </View>
@@ -66,7 +79,7 @@ export default function SettingsModal({ visible, onClose }) {
   // ─── CAT CARE PAGE ────────────────────────────────────────
   if (currentPage === 'catcare') {
     return (
-      <Modal visible={visible} transparent animationType="fade">
+      <Modal visible transparent animationType="fade" onRequestClose={handleClose}>
         <View style={styles.overlay}>
           <View style={[styles.modalContent, { backgroundColor: bg }]}>
             <View style={styles.header}>
@@ -76,7 +89,7 @@ export default function SettingsModal({ visible, onClose }) {
               <Text style={[styles.title, { color: textColor }]}>
                 {getText('Cat Care', 'Kassi Hooldus')}
               </Text>
-              <TouchableOpacity onPress={onClose}>
+              <TouchableOpacity onPress={handleClose}>
                 <Ionicons name="close" size={28} color={textColor} />
               </TouchableOpacity>
             </View>
@@ -130,10 +143,10 @@ export default function SettingsModal({ visible, onClose }) {
   // ─── MAIN SETTINGS PAGE ───────────────────────────────────
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
         <View style={[styles.modalContent, { backgroundColor: bg }]}>
@@ -142,7 +155,7 @@ export default function SettingsModal({ visible, onClose }) {
             <Text style={[styles.title, { color: textColor }]}>
               {getText('Settings', 'Seaded')}
             </Text>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={handleClose}>
               <Ionicons name="close" size={28} color={textColor} />
             </TouchableOpacity>
           </View>

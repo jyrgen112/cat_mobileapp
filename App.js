@@ -6,7 +6,7 @@ import { SettingsProvider, useSettings } from './src/context/SettingsContext';
 import LoadingScreen from './src/screens/LoadingScreen';
 import MainScreen from './src/screens/MainScreen';
 import ShopScreen from './src/screens/ShopScreen';
-import CatsScreen from './src/screens/CatsScreen';   // ← CHANGED
+import CatsScreen from './src/screens/CatsScreen';
 import GamesScreen from './src/screens/GamesScreen';
 import DonationScreen from './src/screens/DonationScreen';
 
@@ -24,8 +24,8 @@ function AppNavigator() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'Shop') {
             iconName = focused ? 'cart' : 'cart-outline';
-          } else if (route.name === 'Cats') {                    // ← CHANGED
-            iconName = focused ? 'paw' : 'paw-outline';          // ← CHANGED
+          } else if (route.name === 'Cats') {
+            iconName = focused ? 'paw' : 'paw-outline';
           } else if (route.name === 'Games') {
             iconName = focused ? 'game-controller' : 'game-controller-outline';
           } else if (route.name === 'Donate') {
@@ -67,9 +67,9 @@ function AppNavigator() {
         options={{ tabBarLabel: getText('Shop', 'Pood') }}
       />
       <Tab.Screen
-        name="Cats"                                              
-        component={CatsScreen}                                   // ← CHANGED
-        options={{ tabBarLabel: getText('Cats', 'Kassid') }}     // ← CHANGED
+        name="Cats"
+        component={CatsScreen}
+        options={{ tabBarLabel: getText('Cats', 'Kassid') }}
       />
       <Tab.Screen
         name="Games"
@@ -89,9 +89,10 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setIsLoading(false);
     }, 3000);
+    return () => clearTimeout(timer);
   }, []);
 
   if (isLoading) {

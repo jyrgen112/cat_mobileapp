@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   Image,
   Animated,
+  Modal,
+  ScrollView,
+  PanResponder,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,16 +16,46 @@ import LottieView from 'lottie-react-native';
 import SettingsModal from '../components/SettingsModal';
 import { useSettings } from '../context/SettingsContext';
 import { useNavigation } from '@react-navigation/native';
+import { SOUND_ASSETS, loadPlaylistSound, playSoundEffect, setSoundVolume, safeUnload } from '../utils/audio';
 
-// ─── Color Tint Mapping ───────────────────────────────────────────────────────
-// Maps cat colors to CSS filter values for Lottie tinting
-const COLOR_FILTERS = {
-  orange: { tintColor: '#FF8C42' },
-  black:  { tintColor: '#2C2C2C' },
-  white:  { tintColor: '#F5F5F5' },
-  gray:   { tintColor: '#8B8B8B' },
-  tabby:  { tintColor: '#B8956A' },
-};
+const INVENTORY_ITEMS = [
+  {
+    id: 'wet_food',
+    emoji: '🥫',
+    nameEn: 'Wet Cat Food',
+    nameEt: 'Marg kassitoit',
+    hungerRestore: 40,
+    waterRestore: 0,
+    happinessRestore: 5,
+  },
+  {
+    id: 'treats',
+    emoji: '🐟',
+    nameEn: 'Cat Treats',
+    nameEt: 'Kassi maiused',
+    hungerRestore: 15,
+    waterRestore: 0,
+    happinessRestore: 10,
+  },
+  {
+    id: 'premium_food',
+    emoji: '⭐',
+    nameEn: 'Premium Food',
+    nameEt: 'Premium toit',
+    hungerRestore: 70,
+    waterRestore: 0,
+    happinessRestore: 15,
+  },
+  {
+    id: 'water',
+    emoji: '💧',
+    nameEn: 'Water Refill',
+    nameEt: 'Vee taide',
+    hungerRestore: 0,
+    waterRestore: 40,
+    happinessRestore: 5,
+  },
+];
 
 // ─── Need Bubble ──────────────────────────────────────────────────────────────
 function NeedBubble({ value, icon, darkMode }) {
@@ -69,27 +102,69 @@ function NeedBubble({ value, icon, darkMode }) {
   );
 }
 
-// ─── Animated Lottie Cat with Color Tinting ───────────────────────────────────
-function AnimatedLottieCat({ catStats, catColor }) {
+// ─── Animated Lottie Cat with Petting ────────────────────────────────────────
+function AnimatedLottieCat({ catStats, volume, useBed }) {
   const lottieRef = useRef(null);
+  const purrSoundRef = useRef(null);
+  const lastMeowTime = useRef(0);
+  
   const isHappy = catStats.happiness >= 60;
   const animationSource = isHappy
     ? require('../../assets/cat-tail.json')
     : require('../../assets/cat-idle.json');
 
-  const tintColor = COLOR_FILTERS[catColor]?.tintColor || COLOR_FILTERS.gray.tintColor;
+  // Pan responder for petting
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: async () => {
+        // Start purring
+        if (!purrSoundRef.current) {
+          purrSoundRef.current = await playSoundEffect(SOUND_ASSETS.purr, volume * 0.4);
+        }
+      },
+      onPanResponderMove: (evt, gestureState) => {
+        // Increase happiness when stroking
+        if (Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10) {
+          useBed(2);
+        }
+      },
+      onPanResponderRelease: async () => {
+        // Stop purring
+        if (purrSoundRef.current) {
+          await safeUnload(purrSoundRef.current);
+          purrSoundRef.current = null;
+        }
+        
+        // Play meow (throttled)
+        const now = Date.now();
+        if (now - lastMeowTime.current >= 3000) {
+          lastMeowTime.current = now;
+          const meows = [SOUND_ASSETS.meow1, SOUND_ASSETS.meow2];
+          const randomMeow = meows[Math.floor(Math.random() * meows.length)];
+          await playSoundEffect(randomMeow, volume * 0.3);
+        }
+      },
+    })
+  ).current;
+
+  useEffect(() => {
+    return () => {
+      if (purrSoundRef.current) {
+        safeUnload(purrSoundRef.current);
+      }
+    };
+  }, []);
 
   return (
-    <View style={styles.catWrapper}>
+    <View style={styles.catWrapper} {...panResponder.panHandlers}>
       <LottieView
         ref={lottieRef}
         source={animationSource}
         autoPlay
         loop
-        style={[styles.lottieAnimation, { tintColor }]}
-        colorFilters={[
-          { keypath: '*', color: tintColor },
-        ]}
+        style={styles.lottieAnimation}
       />
     </View>
   );
@@ -161,16 +236,82 @@ export default function MainScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [fridgeVisible, setFridgeVisible] = useState(false);
 
   const {
     coins, addCoins,
     catStats,
-    feedCat, giveWater, useBed,
+    inventory, useItemOnCat, giveWater, useBed,
     selectedCat,
     darkMode, getText,
+    volume, music,
   } = useSettings();
 
   const bgColor = darkMode ? '#5A4A2F' : '#B8A06F';
+
+  // ── Background Music Playlist ──
+  const musicRef = useRef(null);
+  const [currentSongIndex, setCurrentSongIndex] = useState(0);
+  const playlist = [SOUND_ASSETS.song1, SOUND_ASSETS.song2];
+
+  const playNextSong = async () => {
+    if (musicRef.current) {
+      await safeUnload(musicRef.current);
+    }
+
+    const nextIndex = (currentSongIndex + 1) % playlist.length;
+    setCurrentSongIndex(nextIndex);
+
+    musicRef.current = await loadPlaylistSound(
+      [playlist[nextIndex]],
+      music,
+      playNextSong
+    );
+  };
+
+  useEffect(() => {
+    const startMusic = async () => {
+      musicRef.current = await loadPlaylistSound(
+        [playlist[0]],
+        music,
+        playNextSong
+      );
+    };
+    startMusic();
+
+    return () => {
+      if (musicRef.current) {
+        safeUnload(musicRef.current);
+      }
+    };
+  }, []);
+
+  // Update music volume when slider changes
+  useEffect(() => {
+    if (musicRef.current) {
+      setSoundVolume(musicRef.current, music);
+    }
+  }, [music]);
+
+  const inventoryWithStock = Object.entries(inventory)
+    .filter(([, qty]) => qty > 0)
+    .map(([id]) => {
+      const itemData = INVENTORY_ITEMS.find(item => item.id === id);
+      if (itemData) return itemData;
+      return {
+        id,
+        emoji: '📦',
+        nameEn: id.replace(/_/g, ' '),
+        nameEt: id.replace(/_/g, ' '),
+        hungerRestore: 0,
+        waterRestore: 0,
+        happinessRestore: 0,
+      };
+    });
+
+  const handleUseInventoryItem = (item) => {
+    useItemOnCat(item);
+  };
 
   // If no cat chosen, show prompt
   if (!selectedCat) {
@@ -215,12 +356,6 @@ export default function MainScreen() {
             <TouchableOpacity onPress={() => setSettingsVisible(true)}>
               <Ionicons name="settings-outline" size={28} color={darkMode ? '#fff' : '#111'} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.clockContainer}>
-              <View style={[styles.imagePlaceholder, darkMode && styles.placeholderDark]}>
-                <Ionicons name="time" size={28} color={darkMode ? '#ccc' : '#666'} />
-                <Text style={[styles.placeholderText, darkMode && styles.textDark]}>Clock</Text>
-              </View>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -237,35 +372,83 @@ export default function MainScreen() {
         </View>
 
         {/* ── Fridge ── */}
-        <TouchableOpacity style={styles.fridgeContainer} onPress={() => feedCat(15, 5)}>
-          <View style={[styles.imagePlaceholder, styles.fridgePlaceholder, darkMode && styles.placeholderDark]}>
-            <Ionicons name="fast-food" size={40} color={darkMode ? '#ccc' : '#666'} />
-            <Text style={[styles.placeholderText, darkMode && styles.textDark]}>Fridge</Text>
+        <TouchableOpacity style={styles.fridgeContainer} onPress={() => setFridgeVisible(true)}>
+          <View style={styles.fridgePlaceholder}>
+            <Image
+              source={require('../../assets/refrigerator.png')}
+              style={styles.fridgeImage}
+              resizeMode="contain"
+            />
           </View>
         </TouchableOpacity>
 
         {/* ── Water bowl ── */}
         <TouchableOpacity style={styles.waterBowlContainer} onPress={() => giveWater(10, 5)}>
-          <View style={[styles.imagePlaceholder, styles.waterBowlPlaceholder, darkMode && styles.placeholderDark]}>
-            <Ionicons name="water" size={36} color={darkMode ? '#ccc' : '#666'} />
-            <Text style={[styles.placeholderText, darkMode && styles.textDark]}>Water</Text>
+          <View style={styles.waterBowlPlaceholder}>
+            <Image
+              source={require('../../assets/water.png')}
+              style={styles.waterBowlImage}
+              resizeMode="contain"
+            />
           </View>
         </TouchableOpacity>
 
-        {/* ── Cat bed ── */}
-        <TouchableOpacity style={styles.catBedContainer} onPress={() => useBed(15)}>
-          <View style={[styles.imagePlaceholder, styles.catBedPlaceholder, darkMode && styles.placeholderDark]}>
-            <Ionicons name="bed" size={36} color={darkMode ? '#ccc' : '#666'} />
-            <Text style={[styles.placeholderText, darkMode && styles.textDark]}>Bed</Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* ── Animated Lottie cat with color tinting ── */}
-        <View style={styles.catArea}>
-          <AnimatedLottieCat catStats={catStats} catColor={selectedCat.color || 'gray'} />
+        {/* ── Animated Lottie cat with petting ── */}
+        <View style={styles.catArea} pointerEvents="box-only">
+          <AnimatedLottieCat catStats={catStats} volume={volume} useBed={useBed} />
         </View>
 
         <View style={styles.floor} />
+
+        {/* ── Fridge Inventory Modal ── */}
+        <Modal visible={fridgeVisible} transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View style={[styles.fridgeModal, darkMode && styles.fridgeModalDark]}>
+              <View style={styles.fridgeModalHeader}>
+                <Text style={[styles.fridgeModalTitle, darkMode && styles.textDark]}>
+                  {getText('Fridge Inventory', 'Kulmkapi sisu')}
+                </Text>
+                <TouchableOpacity onPress={() => setFridgeVisible(false)}>
+                  <Ionicons name="close" size={24} color={darkMode ? '#fff' : '#111'} />
+                </TouchableOpacity>
+              </View>
+
+              {inventoryWithStock.length === 0 ? (
+                <Text style={[styles.emptyFridgeText, darkMode && styles.descDark]}>
+                  {getText('Your fridge is empty. Buy items from the Shop.', 'Kulmkapp on tuhi. Osta poest asju.')}
+                </Text>
+              ) : (
+                <ScrollView style={styles.fridgeScroll} contentContainerStyle={styles.fridgeScrollContent}>
+                  {inventoryWithStock.map((item) => (
+                    <View key={item.id} style={[styles.inventoryRow, darkMode && styles.inventoryRowDark]}>
+                      <View style={styles.inventoryRowLeft}>
+                        <Text style={styles.inventoryEmoji}>{item.emoji}</Text>
+                        <View>
+                          <Text style={[styles.inventoryName, darkMode && styles.textDark]}>
+                            {getText(item.nameEn, item.nameEt)}
+                          </Text>
+                          <Text style={[styles.inventoryCount, darkMode && styles.descDark]}>
+                            x{inventory[item.id] ?? 0}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <TouchableOpacity
+                        style={styles.useItemButton}
+                        onPress={() => handleUseInventoryItem(item)}
+                      >
+                        <Text style={styles.useItemButtonText}>
+                          {getText('Use', 'Kasuta')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
+
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
       </View>
     </SafeAreaView>
@@ -277,7 +460,6 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   container: { flex: 1, position: 'relative' },
 
-  // Top bar
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 16 },
   leftSection: { flex: 1, alignItems: 'flex-start' },
   rightSection: { flex: 1, alignItems: 'flex-end', gap: 10 },
@@ -327,8 +509,6 @@ const styles = StyleSheet.create({
   },
   noPhotoText: { fontSize: 8, color: '#999', marginTop: 3, textAlign: 'center' },
 
-  clockContainer: { marginTop: 0 },
-
   settingsButtonFloat: {
     position: 'absolute',
     top: 50,
@@ -365,27 +545,15 @@ const styles = StyleSheet.create({
   },
   statusBubbleDark: { backgroundColor: 'rgba(0,0,0,0.25)' },
 
-  fridgeContainer:    { position: 'absolute', top: 240,    left: 20,  zIndex: 5 },
-  waterBowlContainer: { position: 'absolute', bottom: 140, left: 30,  zIndex: 5 },
-  catBedContainer:    { position: 'absolute', bottom: 140, right: 30, zIndex: 5 },
+  fridgeContainer:    { position: 'absolute', top: 210,    left: -50,  zIndex: 5 },
+  waterBowlContainer: { position: 'absolute', bottom: 130, left: 24,  zIndex: 5 },
 
-  imagePlaceholder: {
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    borderWidth: 2,
-    borderColor: '#111',
-    borderStyle: 'dashed',
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 8,
-  },
-  placeholderDark: { backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#ccc' },
-  fridgePlaceholder:    { width: 100, height: 120 },
-  waterBowlPlaceholder: { width: 70,  height: 50  },
-  catBedPlaceholder:    { width: 90,  height: 70  },
-  placeholderText: { fontSize: 11, fontWeight: 'bold', color: '#333', marginTop: 4 },
+  fridgeImage: { width: '200%', height: '300%' },
+  waterBowlImage: { width: '100%', height: '100%' },
+  fridgePlaceholder:    { width: 120, height: 150 },
+  waterBowlPlaceholder: { width: 92,  height: 66  },
 
-  catArea: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 120, zIndex: 1 },
+  catArea: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: 120, paddingRight: -70, zIndex: 1 },
   catWrapper: { alignItems: 'center', justifyContent: 'center' },
   lottieAnimation: { width: 280, height: 280 },
 
@@ -397,7 +565,54 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
 
-  // Choose cat prompt
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fridgeModal: {
+    width: '86%',
+    maxHeight: '70%',
+    backgroundColor: '#FFF',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: '#111',
+  },
+  fridgeModalDark: { backgroundColor: '#2F2A24', borderColor: '#DDD' },
+  fridgeModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  fridgeModalTitle: { fontSize: 20, fontWeight: 'bold', color: '#111' },
+  emptyFridgeText: { fontSize: 14, color: '#666', lineHeight: 20 },
+  fridgeScroll: { marginTop: 4 },
+  fridgeScrollContent: { gap: 10, paddingBottom: 8 },
+  inventoryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F4EFE5',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  inventoryRowDark: { backgroundColor: '#3A342D' },
+  inventoryRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  inventoryEmoji: { fontSize: 22 },
+  inventoryName: { fontSize: 15, fontWeight: '600', color: '#111' },
+  inventoryCount: { fontSize: 12, color: '#666' },
+  useItemButton: {
+    backgroundColor: '#4CAF50',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  useItemButtonText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+
   promptContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 30 },
   promptBox: {
     backgroundColor: 'rgba(255,255,255,0.5)',

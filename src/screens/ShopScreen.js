@@ -65,7 +65,7 @@ const FOOD_ITEMS = [
 ];
 
 // ─── Item Card ────────────────────────────────────────────────────────────────
-function ShopItemCard({ item, coins, inventory, onBuy, onUse, getText, darkMode }) {
+function ShopItemCard({ item, coins, inventory, onBuy, getText, darkMode }) {
   const canAfford = coins >= item.price;
   const owned = inventory[item.id] ?? 0;
   const name = getText(item.nameEn, item.nameEt);
@@ -102,13 +102,6 @@ function ShopItemCard({ item, coins, inventory, onBuy, onUse, getText, darkMode 
         </TouchableOpacity>
       </View>
 
-      {owned > 0 && (
-        <TouchableOpacity style={styles.useButton} onPress={() => onUse(item)}>
-          <Text style={styles.useButtonText}>
-            {getText('Use on cat 🐱', 'Kasuta kassile 🐱')}
-          </Text>
-        </TouchableOpacity>
-      )}
     </View>
   );
 }
@@ -155,7 +148,7 @@ function ConfirmModal({ visible, item, coins, onConfirm, onCancel, getText, dark
 export default function ShopScreen() {
   const {
     coins, spendCoins,
-    inventory, addToInventory, useItemOnCat,
+    inventory, addToInventory,
     getText, darkMode,
   } = useSettings();
 
@@ -195,15 +188,6 @@ export default function ShopScreen() {
   const handleCancelPurchase = () => {
     setConfirmVisible(false);
     setSelectedItem(null);
-  };
-
-  const handleUseItem = (item) => {
-    const success = useItemOnCat(item);
-    if (success) {
-      showToast(`🐱 ${getText(item.nameEn, item.nameEt)} ${getText('used!', 'kasutatud!')}`);
-    } else {
-      showToast(`❌ ${getText('No items left!', 'Ühtegi eset pole!')}`);
-    }
   };
 
   return (
@@ -252,7 +236,6 @@ export default function ShopScreen() {
             coins={coins}
             inventory={inventory}
             onBuy={handleBuyPress}
-            onUse={handleUseItem}
             getText={getText}
             darkMode={darkMode}
           />
@@ -391,16 +374,6 @@ const styles = StyleSheet.create({
   buyButton: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
   buyButtonDisabled: { backgroundColor: '#CCC' },
   buyButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  useButton: {
-    marginTop: 8,
-    backgroundColor: '#4CAF50',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    width: '100%',
-    alignItems: 'center',
-  },
-  useButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
   comingSoonCard: {
     backgroundColor: CARD_BG,
     borderRadius: 18,

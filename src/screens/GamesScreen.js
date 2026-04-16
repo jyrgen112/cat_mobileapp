@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SettingsModal from '../components/SettingsModal';
 import { useSettings } from '../context/SettingsContext';
@@ -20,12 +20,48 @@ export default function GamesScreen() {
   const cardBg = darkMode ? '#2C2C2C' : '#FFF';
 
   const games = [
-    { id: 'tap_mice',   title: getText('Tap the Mice',   'Taba Hiired'),     emoji: '🐭', ready: true  },
-    { id: 'catch_toys', title: getText('Catch Toys',     'Püüa Mänguasjad'), emoji: '🧶', ready: true  },
-    { id: 'memory',     title: getText('Memory',         'Mälu'),            emoji: '🎴', ready: true  },
-    { id: 'maze',       title: getText('Maze',           'Labürint'),        emoji: '🌀', ready: true  },
-    { id: 'guess_mood', title: getText('Guess Mood',     'Arva Tuju'),       emoji: '😺', ready: true },
-    { id: 'match_cats', title: getText('Match Cats',     'Sobita Kassid'),   emoji: '🐱', ready: true },
+    {
+      id: 'tap_mice',
+      title: getText('Tap the Mice', 'Taba Hiired'),
+      image: require('../../assets/face-mouse-cartoon-vector-32493811.jpg.avif'),
+      imageScale: 1.2,
+      ready: true,
+    },
+    {
+      id: 'catch_toys',
+      title: getText('Catch Toys', 'Püüa Mänguasjad'),
+      image: require('../../assets/cute-cat-playing-with-yarn-ball-cartoon-vector-icon-illustration-animal-nature-icon-isolated-flat_138676-14878.jpg.avif'),
+      imageScale: 1.4,
+      ready: true,
+    },
+    {
+      id: 'memory',
+      title: getText('Memory', 'Mälu'),
+      image: require('../../assets/f9adfa6a-4726-4207-a4ca-e8160530cdf7.png'),
+      imageScale: 1.3,
+      ready: true,
+    },
+    {
+      id: 'maze',
+      title: getText('Maze', 'Labürint'),
+      image: require('../../assets/maze-game-kids-guide-cat-through-maze-mouse_639729-62.jpg.avif'),
+      imageScale: 1.4,
+      ready: true,
+    },
+    {
+      id: 'guess_mood',
+      title: getText('Guess Mood', 'Arva Tuju'),
+      image: require('../../assets/1000_F_428638430_BoPn10MwTQqMsfGIuBgh8wXpNpIapBKq.jpg'),
+      imageScale: 1.5,
+      ready: true,
+    },
+    {
+      id: 'match_cats',
+      title: getText('Match Cats', 'Sobita Kassid'),
+      image: require('../../assets/istockphoto-1174824467-612x612.jpg'),
+      imageScale: 1.35,
+      ready: true,
+    },
   ];
 
   const goBack = () => {
@@ -115,7 +151,20 @@ export default function GamesScreen() {
               }}
               activeOpacity={game.ready ? 0.7 : 1}
             >
-              <Text style={styles.gameEmoji}>{game.emoji}</Text>
+              <View
+                style={[
+                  styles.gameImageFrame,
+                  game.id === 'catch_toys' && styles.catchToysImageFrame,
+                  game.id === 'memory' && styles.memoryImageFrame,
+                  game.id === 'maze' && styles.mazeImageFrame,
+                ]}
+              >
+                <Image
+                  source={game.image}
+                  style={[styles.gameImage, { transform: [{ scale: game.imageScale ?? 1.3 }] }]}
+                  resizeMode="cover"
+                />
+              </View>
               <Text style={[styles.gameTitle, { color: textColor }]}>
                 {game.title}
               </Text>
@@ -211,9 +260,27 @@ const styles = StyleSheet.create({
   gameCardLocked: {
     opacity: 0.5,
   },
-  gameEmoji: {
-    fontSize: 40,
+  gameImageFrame: {
+    width: 82,
+    height: 82,
+    borderRadius: 14,
+    overflow: 'hidden',
     marginBottom: 10,
+  },
+  catchToysImageFrame: {
+    width: 94,
+    height: 94,
+    borderRadius: 16,
+  },
+  memoryImageFrame: {
+    width: 92,
+  },
+  mazeImageFrame: {
+    width: 92,
+  },
+  gameImage: {
+    width: '100%',
+    height: '100%',
   },
   gameTitle: {
     fontSize: 14,

@@ -5,27 +5,16 @@ const SettingsContext = createContext();
 export const useSettings = () => useContext(SettingsContext);
 
 // ─── Color Detection Helper ──────────────────────────────────────────────────
-// Analyze cat photo and return dominant color category
 const detectCatColor = async (imageUrl) => {
-  if (!imageUrl) return 'gray'; // default fallback
+  if (!imageUrl) return 'gray';
   
   try {
-    // Fetch image and convert to data
-    const response = await fetch(imageUrl);
-    const blob = await response.blob();
-    
-    // Simple heuristic based on filename or return default
-    // In production, you'd use actual image analysis, but for a student project
-    // we can use a simpler approach or just default to gray
     const url = imageUrl.toLowerCase();
-    
     if (url.includes('orange') || url.includes('oranž')) return 'orange';
     if (url.includes('black') || url.includes('must')) return 'black';
     if (url.includes('white') || url.includes('valge')) return 'white';
     if (url.includes('tabby') || url.includes('triip')) return 'tabby';
     if (url.includes('gray') || url.includes('grey') || url.includes('hall')) return 'gray';
-    
-    // Default fallback
     return 'gray';
   } catch (e) {
     console.log('Color detection failed:', e);
@@ -52,6 +41,9 @@ export function SettingsProvider({ children }) {
     happiness: 85,
   });
 
+  // ── Last Update Timestamp (for decay calculation) ────────────────────────
+  const [lastUpdateTime, setLastUpdateTime] = useState(Date.now());
+
   // ── Inventory ─────────────────────────────────────────────────────────────
   const [inventory, setInventory] = useState({
     wet_food: 0,
@@ -61,12 +53,28 @@ export function SettingsProvider({ children }) {
   });
 
   // ── Selected Shelter Cat ──────────────────────────────────────────────────
-  // Stores: { id, name, imageUrl, description, color }
   const [selectedCat, setSelectedCat] = useState(null);
 
   // ── Load on startup ───────────────────────────────────────────────────────
   useEffect(() => {
     loadSettings();
+  }, []);
+
+  // ── Stat Decay Timer (every 5 minutes) ───────────────────────────────────
+  useEffect(() => {
+    const decayInterval = setInterval(() => {
+      setCatStats(prev => {
+        const clamp = (val) => Math.max(0, val);
+        return {
+          hunger: clamp(prev.hunger - 5),
+          water: clamp(prev.water - 5),
+          happiness: clamp(prev.happiness - 3),
+        };
+      });
+      setLastUpdateTime(Date.now());
+    }, 5 * 60 * 1000); // 
+
+    return () => clearInterval(decayInterval);
   }, []);
 
   // ── Auto-save (debounced 1s) ──────────────────────────────────────────────
@@ -75,7 +83,7 @@ export function SettingsProvider({ children }) {
       saveSettings();
     }, 1000);
     return () => clearTimeout(timer);
-  }, [volume, music, darkMode, language, notifications, coins, catStats, inventory, selectedCat]);
+  }, [volume, music, darkMode, language, notifications, coins, catStats, inventory, selectedCat, lastUpdateTime]);
 
   const loadSettings = async () => {
     try {
@@ -88,7 +96,27 @@ export function SettingsProvider({ children }) {
         setLanguage(s.language ?? 'english');
         setNotifications(s.notifications ?? true);
         setCoins(s.coins ?? 0);
-        setCatStats(s.catStats ?? { hunger: 75, water: 60, happiness: 85 });
+        
+        const savedStats = s.catStats ?? { hunger: 75, water: 60, happiness: 85 };
+        const savedTime = s.lastUpdateTime ?? Date.now();
+        
+        // Calculate decay for time away from app
+        const now = Date.now();
+        const minutesAway = Math.floor((now - savedTime) / (60 * 1000));
+        const decayCycles = Math.floor(minutesAway / 5); // One decay per 5 minutes
+        
+        if (decayCycles > 0) {
+          const clamp = (val) => Math.max(0, val);
+          setCatStats({
+            hunger: clamp(savedStats.hunger - (decayCycles * 5)),
+            water: clamp(savedStats.water - (decayCycles * 5)),
+            happiness: clamp(savedStats.happiness - (decayCycles * 3)),
+          });
+        } else {
+          setCatStats(savedStats);
+        }
+        
+        setLastUpdateTime(now);
         setInventory(s.inventory ?? { wet_food: 0, treats: 0, premium_food: 0, water: 0 });
         setSelectedCat(s.selectedCat ?? null);
       }
@@ -101,7 +129,7 @@ export function SettingsProvider({ children }) {
     try {
       await AsyncStorage.setItem('appSettings', JSON.stringify({
         volume, music, darkMode, language, notifications,
-        coins, catStats, inventory, selectedCat,
+        coins, catStats, inventory, selectedCat, lastUpdateTime,
       }));
     } catch (e) {
       console.log('Error saving settings:', e);
@@ -147,6 +175,7 @@ export function SettingsProvider({ children }) {
       hunger: clamp(prev.hunger + hungerAmount),
       happiness: clamp(prev.happiness + happinessAmount),
     }));
+    setLastUpdateTime(Date.now());
   };
 
   const giveWater = (waterAmount = 10, happinessAmount = 5) => {
@@ -155,6 +184,7 @@ export function SettingsProvider({ children }) {
       water: clamp(prev.water + waterAmount),
       happiness: clamp(prev.happiness + happinessAmount),
     }));
+    setLastUpdateTime(Date.now());
   };
 
   const useBed = (happinessAmount = 15) => {
@@ -162,6 +192,7 @@ export function SettingsProvider({ children }) {
       ...prev,
       happiness: clamp(prev.happiness + happinessAmount),
     }));
+    setLastUpdateTime(Date.now());
   };
 
   const useItemOnCat = (item) => {
@@ -172,15 +203,16 @@ export function SettingsProvider({ children }) {
       water:     item.waterRestore     ? clamp(prev.water     + item.waterRestore)     : prev.water,
       happiness: item.happinessRestore ? clamp(prev.happiness + item.happinessRestore) : prev.happiness,
     }));
+    setLastUpdateTime(Date.now());
     return true;
   };
 
   // ── Selected cat helper ───────────────────────────────────────────────────
-  // Detect color and store it with the cat data
   const chooseCat = async (cat) => {
     const color = await detectCatColor(cat.imageUrl);
     setSelectedCat({ ...cat, color });
     setCatStats({ hunger: 75, water: 75, happiness: 75 });
+    setLastUpdateTime(Date.now());
   };
 
   // ── Language helper ───────────────────────────────────────────────────────
