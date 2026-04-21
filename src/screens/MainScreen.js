@@ -8,7 +8,6 @@ import {
   Animated,
   Modal,
   ScrollView,
-  PanResponder,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +15,6 @@ import LottieView from 'lottie-react-native';
 import SettingsModal from '../components/SettingsModal';
 import { useSettings } from '../context/SettingsContext';
 import { useNavigation } from '@react-navigation/native';
-import { SOUND_ASSETS, loadPlaylistSound, playSoundEffect, setSoundVolume, safeUnload } from '../utils/audio';
 
 const INVENTORY_ITEMS = [
   {
@@ -102,63 +100,17 @@ function NeedBubble({ value, icon, darkMode }) {
   );
 }
 
-// ─── Animated Lottie Cat with Petting ────────────────────────────────────────
-function AnimatedLottieCat({ catStats, volume, useBed }) {
+// ─── Animated Lottie Cat ──────────────────────────────────────────────────────
+function AnimatedLottieCat({ catStats }) {
   const lottieRef = useRef(null);
-  const purrSoundRef = useRef(null);
-  const lastMeowTime = useRef(0);
-  
   const isHappy = catStats.happiness >= 60;
+  
   const animationSource = isHappy
     ? require('../../assets/cat-tail.json')
     : require('../../assets/cat-idle.json');
 
-  // Pan responder for petting
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: async () => {
-        // Start purring
-        if (!purrSoundRef.current) {
-          purrSoundRef.current = await playSoundEffect(SOUND_ASSETS.purr, volume * 0.4);
-        }
-      },
-      onPanResponderMove: (evt, gestureState) => {
-        // Increase happiness when stroking
-        if (Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10) {
-          useBed(2);
-        }
-      },
-      onPanResponderRelease: async () => {
-        // Stop purring
-        if (purrSoundRef.current) {
-          await safeUnload(purrSoundRef.current);
-          purrSoundRef.current = null;
-        }
-        
-        // Play meow (throttled)
-        const now = Date.now();
-        if (now - lastMeowTime.current >= 3000) {
-          lastMeowTime.current = now;
-          const meows = [SOUND_ASSETS.meow1, SOUND_ASSETS.meow2];
-          const randomMeow = meows[Math.floor(Math.random() * meows.length)];
-          await playSoundEffect(randomMeow, volume * 0.3);
-        }
-      },
-    })
-  ).current;
-
-  useEffect(() => {
-    return () => {
-      if (purrSoundRef.current) {
-        safeUnload(purrSoundRef.current);
-      }
-    };
-  }, []);
-
   return (
-    <View style={styles.catWrapper} {...panResponder.panHandlers}>
+    <View style={styles.catWrapper}>
       <LottieView
         ref={lottieRef}
         source={animationSource}
@@ -241,57 +193,12 @@ export default function MainScreen() {
   const {
     coins, addCoins,
     catStats,
-    inventory, useItemOnCat, giveWater, useBed,
+    inventory, useItemOnCat, giveWater,
     selectedCat,
     darkMode, getText,
-    volume, music,
   } = useSettings();
 
   const bgColor = darkMode ? '#5A4A2F' : '#B8A06F';
-
-  // ── Background Music Playlist ──
-  const musicRef = useRef(null);
-  const [currentSongIndex, setCurrentSongIndex] = useState(0);
-  const playlist = [SOUND_ASSETS.song1, SOUND_ASSETS.song2];
-
-  const playNextSong = async () => {
-    if (musicRef.current) {
-      await safeUnload(musicRef.current);
-    }
-
-    const nextIndex = (currentSongIndex + 1) % playlist.length;
-    setCurrentSongIndex(nextIndex);
-
-    musicRef.current = await loadPlaylistSound(
-      [playlist[nextIndex]],
-      music,
-      playNextSong
-    );
-  };
-
-  useEffect(() => {
-    const startMusic = async () => {
-      musicRef.current = await loadPlaylistSound(
-        [playlist[0]],
-        music,
-        playNextSong
-      );
-    };
-    startMusic();
-
-    return () => {
-      if (musicRef.current) {
-        safeUnload(musicRef.current);
-      }
-    };
-  }, []);
-
-  // Update music volume when slider changes
-  useEffect(() => {
-    if (musicRef.current) {
-      setSoundVolume(musicRef.current, music);
-    }
-  }, [music]);
 
   const inventoryWithStock = Object.entries(inventory)
     .filter(([, qty]) => qty > 0)
@@ -393,9 +300,9 @@ export default function MainScreen() {
           </View>
         </TouchableOpacity>
 
-        {/* ── Animated Lottie cat with petting ── */}
-        <View style={styles.catArea} pointerEvents="box-only">
-          <AnimatedLottieCat catStats={catStats} volume={volume} useBed={useBed} />
+        {/* ── Animated Lottie cat ── */}
+        <View style={styles.catArea} pointerEvents="none">
+          <AnimatedLottieCat catStats={catStats} />
         </View>
 
         <View style={styles.floor} />
@@ -553,7 +460,7 @@ const styles = StyleSheet.create({
   fridgePlaceholder:    { width: 120, height: 150 },
   waterBowlPlaceholder: { width: 92,  height: 66  },
 
-  catArea: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: 120, paddingRight: -70, zIndex: 1 },
+  catArea: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: 120, paddingRight: -70, zIndex: 10 },
   catWrapper: { alignItems: 'center', justifyContent: 'center' },
   lottieAnimation: { width: 280, height: 280 },
 
