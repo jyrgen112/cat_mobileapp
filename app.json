@@ -12,7 +12,7 @@
     },
     "updates": {
       "enabled": false,
-      "checkAutomatically": "NEVER",
+      "checkAutomatically": "never",
       "fallbackToCacheTimeout": 0
     },
     "assetBundlePatterns": [
@@ -32,6 +32,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "92444f4e-626b-40c7-b0be-2413d7afa76c"
+      }
     }
   }
 }

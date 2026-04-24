@@ -17,22 +17,7 @@ import SettingsModal from '../components/SettingsModal';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const API_BASE   = 'https://saareloomad.ee/wp-json/wp/v2';
-const CATEGORY   = 11;   // "Kodu otsivad kassid" = cats looking for a home
-const PER_PAGE   = 12;
-
-// ─── Translation Helper ───────────────────────────────────────────────────────
-const translateText = async (text, fromLang = 'et', toLang = 'en') => {
-  if (!text || text.length < 5) return text;
-  try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${fromLang}|${toLang}`;
-    const response = await fetch(url);
-    const data = await response.json();
-    return data?.responseData?.translatedText || text;
-  } catch (e) {
-    console.log('Translation failed:', e);
-    return text; // Return original if translation fails
-  }
-};
+const PER_PAGE   = 100;  // Max allowed by WordPress API
 
 // ─── Text Helpers ─────────────────────────────────────────────────────────────
 const stripHtml = (html) => {
@@ -44,45 +29,69 @@ const stripHtml = (html) => {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#039;/g, "'")
+    .replace(/&hellip;/g, '...')
     .replace(/\s\s+/g, ' ')
     .trim();
 };
 
-const extractImageUrl = (html) => {
-  const match = html.match(/src=["'](https:\/\/saareloomad\.ee\/wp-content\/uploads\/[^"']+\.(jpg|jpeg|png|webp))["']/i);
-  return match ? match[1] : null;
-};
-
 // ─── Parse WordPress Post ─────────────────────────────────────────────────────
-const parsePost = async (post, shouldTranslate = false) => {
+const parsePost = (post) => {
   const content = post.content?.rendered ?? '';
-  const imageUrl = extractImageUrl(content);
-  let description = stripHtml(post.excerpt?.rendered ?? content).substring(0, 300);
-  let name = post.title?.rendered ?? 'Unknown';
-
-  // Translate if user language is English
-  if (shouldTranslate) {
-    try {
-      [name, description] = await Promise.all([
-        translateText(name),
-        translateText(description),
-      ]);
-    } catch (e) {
-      console.log('Translation error:', e);
-    }
+  const description = stripHtml(post.excerpt?.rendered ?? '').substring(0, 300);
+  const name = post.title?.rendered ?? 'Unknown';
+  
+  // Get image from embedded media
+  let imageUrl = null;
+  if (post._embedded && post._embedded['wp:featuredmedia']) {
+    const media = post._embedded['wp:featuredmedia'][0];
+    imageUrl = media?.source_url ?? media?.media_details?.sizes?.medium?.source_url ?? null;
   }
 
+  // Filter cats based on content patterns
+  const contentUpper = content.toUpperCase();
+  
+  // Exclude deceased cats (VIKERKAARELE = rainbow bridge)
+  if (contentUpper.includes('VIKERKAARELE')) {
+    return {
+      id: post.id,
+      name,
+      imageUrl,
+      description,
+      link: post.link,
+      isAvailable: false,
+    };
+  }
+  
+  // Exclude adopted cats
+  if (contentUpper.includes('KODU LEIDNUD') || 
+      contentUpper.includes('KOJU LÄINUD') ||
+      contentUpper.includes('LEIDIS KODU')) {
+    return {
+      id: post.id,
+      name,
+      imageUrl,
+      description,
+      link: post.link,
+      isAvailable: false,
+    };
+  }
+  
+  // Include only cats that mention being in/arrived at shelter
+  const inShelter = contentUpper.includes('TURVAKODUS') || 
+                    contentUpper.includes('TURVAKODUSSE');
+  
   return {
     id: post.id,
     name,
     imageUrl,
     description,
     link: post.link,
+    isAvailable: inShelter,
   };
 };
 
 // ─── Cat Card ─────────────────────────────────────────────────────────────────
-function CatCard({ cat, isSelected, onPress, darkMode }) {
+const CatCard = React.memo(({ cat, isSelected, onPress, darkMode }) => {
   return (
     <TouchableOpacity
       style={[
@@ -112,7 +121,7 @@ function CatCard({ cat, isSelected, onPress, darkMode }) {
       </Text>
     </TouchableOpacity>
   );
-}
+});
 
 // ─── Cat Profile Modal ────────────────────────────────────────────────────────
 function CatProfileModal({ cat, visible, onClose, onChoose, isSelected, getText, darkMode }) {
@@ -173,65 +182,62 @@ function CatProfileModal({ cat, visible, onClose, onChoose, isSelected, getText,
 
 // ─── Main CatsScreen ──────────────────────────────────────────────────────────
 export default function CatsScreen() {
-  const { selectedCat, chooseCat, getText, darkMode, language } = useSettings();
+  const {
+    selectedCat, chooseCat, getText, darkMode,
+    cachedCats, catsLoading, preFetchCats,
+  } = useSettings();
 
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [cats, setCats] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [profileCat, setProfileCat] = useState(null);
   const [profileVisible, setProfileVisible] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState('');
 
-  const shouldTranslate = language === 'english';
-
-  // ── Fetch cats ──────────────────────────────────────────────────────────
-  const fetchCats = useCallback(async (pageNum = 1, append = false) => {
-    try {
-      if (pageNum === 1) setLoading(true);
-      else setLoadingMore(true);
-      setError(null);
-
-      const url = `${API_BASE}/posts?categories=${CATEGORY}&per_page=${PER_PAGE}&page=${pageNum}&_fields=id,title,content,excerpt,link`;
-      const response = await fetch(url);
-
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const total = parseInt(response.headers.get('X-WP-TotalPages') ?? '1', 10);
-      setTotalPages(total);
-
-      const data = await response.json();
-      const parsed = await Promise.all(data.map(post => parsePost(post, shouldTranslate)));
-
-      if (append) {
-        setCats(prev => [...prev, ...parsed]);
-      } else {
-        setCats(parsed);
-      }
-    } catch (e) {
-      setError(getText(
-        'Could not load cats. Check your connection.',
-        'Kasside laadimine ebaõnnestus. Kontrolli ühendust.'
-      ));
-    } finally {
+  // ── Fetch ALL cats and filter out deceased ones ────────────────────────
+  const fetchAllCats = useCallback(async () => {
+    // Check if we have cached data first
+    if (cachedCats && cachedCats.length > 0) {
+      console.log('Using pre-fetched cats data');
+      setCats(cachedCats);
       setLoading(false);
-      setLoadingMore(false);
+      return;
     }
-  }, [shouldTranslate, getText]);
+
+    // If currently loading in background, wait for it
+    if (catsLoading) {
+      console.log('Cats are being pre-fetched...');
+      setLoading(true);
+      setLoadingProgress('Loading cats...');
+      // Poll for cached data
+      const checkInterval = setInterval(() => {
+        if (cachedCats && cachedCats.length > 0) {
+          setCats(cachedCats);
+          setLoading(false);
+          clearInterval(checkInterval);
+        }
+      }, 500);
+      // Timeout after 10 seconds
+      setTimeout(() => clearInterval(checkInterval), 10000);
+      return;
+    }
+
+    // No cache, trigger fetch
+    setLoading(true);
+    setLoadingProgress('Fetching cats...');
+    const result = await preFetchCats();
+    if (result) {
+      setCats(result);
+    } else {
+      setError('Failed to load cats');
+    }
+    setLoading(false);
+  }, [cachedCats, catsLoading, preFetchCats]);
 
   useEffect(() => {
-    fetchCats(1, false);
-  }, []);
-
-  // ── Load more ───────────────────────────────────────────────────────────
-  const loadMore = () => {
-    if (loadingMore || page >= totalPages) return;
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchCats(nextPage, true);
-  };
+    fetchAllCats();
+  }, [fetchAllCats]);
 
   const handleCardPress = (cat) => {
     setProfileCat(cat);
@@ -247,32 +253,6 @@ export default function CatsScreen() {
         `${cat.name} on nüüd sinu kass! Mine hoolitse tema eest.`
       )
     );
-  };
-
-  // ── Render helpers ──────────────────────────────────────────────────────
-  const renderFooter = () => {
-    if (loadingMore) {
-      return (
-        <View style={styles.loadingMore}>
-          <ActivityIndicator color="#E8944A" size="small" />
-          <Text style={[styles.loadingMoreText, darkMode && styles.descDark]}>
-            {getText('Loading more cats...', 'Laaditakse rohkem kasse...')}
-          </Text>
-        </View>
-      );
-    }
-
-    if (page < totalPages) {
-      return (
-        <TouchableOpacity style={styles.loadMoreButton} onPress={loadMore}>
-          <Text style={styles.loadMoreText}>
-            {getText('Load More Cats', 'Laadi rohkem kasse')}
-          </Text>
-        </TouchableOpacity>
-      );
-    }
-
-    return null;
   };
 
   return (
@@ -317,7 +297,7 @@ export default function CatsScreen() {
         <View style={styles.loadingCenter}>
           <ActivityIndicator size="large" color="#E8944A" />
           <Text style={[styles.loadingText, darkMode && styles.descDark]}>
-            {getText('Loading cats...', 'Laaditakse kasse...')}
+            {loadingProgress}
           </Text>
         </View>
       )}
@@ -327,7 +307,7 @@ export default function CatsScreen() {
         <View style={styles.errorBox}>
           <Text style={styles.errorEmoji}>😿</Text>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => fetchCats(1, false)}>
+          <TouchableOpacity style={styles.retryButton} onPress={fetchAllCats}>
             <Text style={styles.retryText}>{getText('Try again', 'Proovi uuesti')}</Text>
           </TouchableOpacity>
         </View>
@@ -348,10 +328,18 @@ export default function CatsScreen() {
               darkMode={darkMode}
             />
           )}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={renderFooter}
           showsVerticalScrollIndicator={false}
+          // Performance optimizations
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={15}
+          initialNumToRender={12}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          getItemLayout={(data, index) => ({
+            length: 140,
+            offset: 140 * index,
+            index,
+          })}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Text style={styles.emptyEmoji}>🐾</Text>
@@ -363,13 +351,13 @@ export default function CatsScreen() {
         />
       )}
 
-      {/* ── Page info ── */}
+      {/* ── Total cats info ── */}
       {!loading && !error && cats.length > 0 && (
-        <View style={[styles.pageInfo, darkMode && styles.pageInfoDark]}>
-          <Text style={[styles.pageInfoText, darkMode && styles.descDark]}>
+        <View style={[styles.totalInfo, darkMode && styles.totalInfoDark]}>
+          <Text style={[styles.totalInfoText, darkMode && styles.descDark]}>
             {getText(
-              `Showing ${cats.length} cats • Page ${page} of ${totalPages}`,
-              `Näitan ${cats.length} kassi • Lehekülg ${page} / ${totalPages}`
+              `${cats.length} cats in shelter`,
+              `${cats.length} kassi turvakodus`
             )}
           </Text>
         </View>
@@ -443,7 +431,7 @@ const styles = StyleSheet.create({
   bannerLabel: { fontSize: 11, color: '#888' },
   bannerName: { fontSize: 15, fontWeight: 'bold', color: '#333' },
 
-  grid: { paddingHorizontal: 10, paddingBottom: 180 }, // ← INCREASED bottom padding
+  grid: { paddingHorizontal: 10, paddingBottom: 120 },
 
   card: {
     flex: 1,
@@ -484,19 +472,7 @@ const styles = StyleSheet.create({
   },
 
   loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  loadingText: { color: '#888', fontSize: 14 },
-  loadingMore: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 16, gap: 8 },
-  loadingMoreText: { color: '#888', fontSize: 13 },
-
-  loadMoreButton: {
-    backgroundColor: ACCENT,
-    marginHorizontal: 40,
-    marginVertical: 20,
-    borderRadius: 16,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  loadMoreText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  loadingText: { color: '#888', fontSize: 14, fontWeight: '600' },
 
   errorBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 30 },
   errorEmoji: { fontSize: 52, marginBottom: 12 },
@@ -508,17 +484,17 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
   emptyText: { color: '#888', fontSize: 14 },
 
-  pageInfo: {
+  totalInfo: {
     position: 'absolute',
-    bottom: 100, // ← MOVED UP to avoid nav bar
+    bottom: 90,
     left: 0,
     right: 0,
     backgroundColor: 'rgba(245,240,232,0.95)',
     paddingVertical: 8,
     alignItems: 'center',
   },
-  pageInfoDark: { backgroundColor: 'rgba(44,42,39,0.95)' },
-  pageInfoText: { fontSize: 12, color: '#888' },
+  totalInfoDark: { backgroundColor: 'rgba(44,42,39,0.95)' },
+  totalInfoText: { fontSize: 12, color: '#888', fontWeight: '600' },
 
   profileOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   profileBox: {

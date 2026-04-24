@@ -1,29 +1,177 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import SettingsModal from '../components/SettingsModal';
+import { useSettings } from '../context/SettingsContext';
 
 export default function DonationScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [webViewReady, setWebViewReady] = useState(false);
+  const webViewRef = useRef(null);
+  const { darkMode, getText, donationWebViewReady } = useSettings();
+
+  const bg = darkMode ? '#1A1A1A' : '#FFF5F7';
+  const textColor = darkMode ? '#FFF' : '#333';
+
+  // If WebView was pre-loaded, show it immediately
+  React.useEffect(() => {
+    if (donationWebViewReady) {
+      setLoading(false);
+      setWebViewReady(true);
+      console.log('Using pre-loaded donation WebView');
+    }
+  }, [donationWebViewReady]);
+
+  // Inject CSS to hide header, footer, sidebar and only show donation content
+  const injectedJavaScript = `
+    (function() {
+      // Hide body first to prevent flash
+      document.body.style.visibility = 'hidden';
+      
+      // Inject CSS
+      const style = document.createElement('style');
+      style.textContent = \`
+        /* Hide header and navigation */
+        header, .site-header, nav, .navigation, .menu, #masthead {
+          display: none !important;
+        }
+        
+        /* Hide footer */
+        footer, .site-footer, #colophon {
+          display: none !important;
+        }
+        
+        /* Hide sidebar */
+        aside, .sidebar, .widget-area {
+          display: none !important;
+        }
+        
+        /* Make content full width */
+        .site-content, #content, .content-area, article, main {
+          width: 100% !important;
+          max-width: 100% !important;
+          margin: 0 !important;
+          padding: 10px !important;
+        }
+        
+        /* Hide breadcrumbs and extra navigation */
+        .breadcrumbs, .breadcrumb, .nav-links {
+          display: none !important;
+        }
+        
+        /* Clean up spacing */
+        body {
+          background: white !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        
+        /* Hide any other navigation elements */
+        .site-navigation, .main-navigation, #site-navigation {
+          display: none !important;
+        }
+      \`;
+      document.head.appendChild(style);
+      
+      // Wait for DOM to be fully loaded
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+          setTimeout(() => {
+            document.body.style.visibility = 'visible';
+            window.ReactNativeWebView.postMessage('ready');
+          }, 100);
+        });
+      } else {
+        setTimeout(() => {
+          document.body.style.visibility = 'visible';
+          window.ReactNativeWebView.postMessage('ready');
+        }, 100);
+      }
+      
+      // Prevent external links from navigating away
+      document.addEventListener('click', function(e) {
+        const target = e.target.closest('a');
+        if (target && target.href) {
+          const currentDomain = 'saareloomad.ee';
+          const linkUrl = new URL(target.href);
+          
+          // If link goes to external site, prevent it
+          if (!linkUrl.hostname.includes(currentDomain)) {
+            e.preventDefault();
+            return false;
+          }
+        }
+      }, true);
+      
+      true; // Required for injectedJavaScript
+    })();
+  `;
+
+  const handleMessage = (event) => {
+    if (event.nativeEvent.data === 'ready') {
+      setWebViewReady(true);
+      setLoading(false);
+    }
+  };
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity 
-        style={styles.settingsButton}
-        onPress={() => setSettingsVisible(true)}
-      >
-        <Ionicons name="settings-outline" size={28} color="#111" />
-      </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: bg }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.title, { color: textColor }]}>
+            💝 {getText('Donate', 'Anneta')}
+          </Text>
+          <Text style={[styles.subtitle, { color: darkMode ? '#AAA' : '#666' }]}>
+            {getText('Support Saaremaa Animal Shelter', 'Toeta Saaremaa loomade turvakodu')}
+          </Text>
+        </View>
+        <TouchableOpacity 
+          style={[styles.settingsButton, darkMode && styles.settingsButtonDark]}
+          onPress={() => setSettingsVisible(true)}
+        >
+          <Ionicons name="settings-outline" size={24} color={textColor} />
+        </TouchableOpacity>
+      </View>
 
-      <Text style={styles.title}>💝 Donate</Text>
-      <Text style={styles.subtitle}>Support our shelter</Text>
-      
-      <View style={styles.donationGrid}>
-        {[1, 3, 5, 10, 20, 50].map(amount => (
-          <View key={amount} style={styles.donationCard}>
-            <Text style={styles.donationAmount}>€{amount}</Text>
-          </View>
-        ))}
+      {/* Loading indicator - shown until CSS is applied */}
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color="#E8944A" />
+          <Text style={[styles.loadingText, { color: darkMode ? '#AAA' : '#666' }]}>
+            {getText('Loading donation page...', 'Laaditakse annetamise lehte...')}
+          </Text>
+        </View>
+      )}
+
+      {/* Donation WebView - hidden until ready */}
+      <View style={[styles.webviewContainer, { opacity: webViewReady ? 1 : 0 }]}>
+        <WebView
+          ref={webViewRef}
+          source={{ uri: 'https://saareloomad.ee/aita-meil-aidata/anneta/' }}
+          style={styles.webview}
+          injectedJavaScript={injectedJavaScript}
+          onMessage={handleMessage}
+          onLoadStart={() => {
+            setLoading(true);
+            setWebViewReady(false);
+          }}
+          onError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            console.warn('WebView error: ', nativeEvent);
+            setLoading(false);
+          }}
+          // Prevent navigating to external sites
+          onShouldStartLoadWithRequest={(request) => {
+            // Only allow saareloomad.ee domain
+            if (request.url.includes('saareloomad.ee')) {
+              return true;
+            }
+            return false;
+          }}
+        />
       </View>
 
       <SettingsModal 
@@ -37,54 +185,51 @@ export default function DonationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF5F7',
-    padding: 20,
-    paddingTop: 60,
+    paddingTop: 55,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: 'bold',
+  },
+  subtitle: {
+    fontSize: 13,
+    marginTop: 2,
   },
   settingsButton: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    zIndex: 100,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    padding: 10,
-    borderRadius: 25,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    padding: 9,
+    borderRadius: 22,
     borderWidth: 2,
     borderColor: '#111',
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 10,
+  settingsButtonDark: {
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderColor: '#fff',
   },
-  subtitle: {
-    fontSize: 16,
-    color: '#666',
-    marginBottom: 30,
+  webviewContainer: {
+    flex: 1,
   },
-  donationGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 20,
+  webview: {
+    flex: 1,
+    backgroundColor: 'white',
   },
-  donationCard: {
-    width: '48%',
-    backgroundColor: '#FF6B9D',
-    padding: 30,
-    borderRadius: 15,
+  loadingOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
+    zIndex: 10,
+    gap: 12,
   },
-  donationAmount: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFF',
+  loadingText: {
+    fontSize: 14,
   },
 });

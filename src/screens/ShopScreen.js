@@ -13,78 +13,202 @@ import { useSettings } from '../context/SettingsContext';
 import SettingsModal from '../components/SettingsModal';
 
 // ─── Shop Items Data ──────────────────────────────────────────────────────────
+
 const FOOD_ITEMS = [
   {
-    id: 'wet_food',
-    emoji: '🥫',
-    nameEn: 'Wet Cat Food',
-    nameEt: 'Märg kassitoit',
-    descEn: 'A delicious can of wet food. Fills hunger well!',
-    descEt: 'Maitsev purk märgtoitu. Täidab kõhu hästi!',
-    price: 30,
-    hungerRestore: 40,
+    id: 'cheap_kibble',
+    icon: 'fast-food-outline',
+    iconColor: '#8B7355',
+    nameEn: 'Cheap Kibble',
+    nameEt: 'Odav kuivtoit',
+    descEn: 'Basic dry food. Better than nothing!',
+    descEt: 'Tavaline kuivtoit. Parem kui mitte midagi!',
+    price: 20,
+    hungerRestore: 5,
     waterRestore: 0,
-    happinessRestore: 5,
+    happinessRestore: 0,
+    type: 'consumable',
   },
   {
-    id: 'treats',
-    emoji: '🐟',
-    nameEn: 'Cat Treats',
-    nameEt: 'Kassi maiused',
-    descEn: 'Tasty snacks your cat will love!',
-    descEt: 'Maitsvad suupisted, mida su kass armastab!',
-    price: 15,
-    hungerRestore: 15,
+    id: 'standard_food',
+    icon: 'nutrition-outline',
+    iconColor: '#D4A574',
+    nameEn: 'Standard Food',
+    nameEt: 'Tavaline toit',
+    descEn: 'Regular wet food. Fills hunger decently.',
+    descEt: 'Tavaline märgtoit. Täidab kõhu korralikult.',
+    price: 40,
+    hungerRestore: 10,
     waterRestore: 0,
-    happinessRestore: 10,
+    happinessRestore: 0,
+    type: 'consumable',
   },
   {
     id: 'premium_food',
-    emoji: '⭐',
+    icon: 'star',
+    iconColor: '#FFD700',
     nameEn: 'Premium Food',
     nameEt: 'Premium toit',
-    descEn: 'Top quality food for a happy, healthy cat.',
-    descEt: 'Kõrgeima kvaliteediga toit õnnelikule kassile.',
-    price: 60,
-    hungerRestore: 70,
+    descEn: 'High quality food with happiness boost!',
+    descEt: 'Kõrge kvaliteediga toit õnneboostiga!',
+    price: 75,
+    hungerRestore: 15,
     waterRestore: 0,
-    happinessRestore: 15,
+    happinessRestore: 5,
+    type: 'consumable',
+  },
+  {
+    id: 'gourmet_meal',
+    icon: 'restaurant',
+    iconColor: '#C2185B',
+    nameEn: 'Gourmet Meal',
+    nameEt: 'Gurmeetoit',
+    descEn: 'Luxury meal that cats dream about!',
+    descEt: 'Luksustoit, millest kassid unistavad!',
+    price: 120,
+    hungerRestore: 20,
+    waterRestore: 0,
+    happinessRestore: 10,
+    type: 'consumable',
+  },
+  {
+    id: 'tasty_treats',
+    icon: 'fish-outline',
+    iconColor: '#FF6B35',
+    nameEn: 'Tasty Treats',
+    nameEt: 'Maitsvad maiused',
+    descEn: 'Delicious snacks! Big happiness boost!',
+    descEt: 'Maitsvad suupisted! Suur õnneboost!',
+    price: 60,
+    hungerRestore: 5,
+    waterRestore: 0,
+    happinessRestore: 20,
+    type: 'consumable',
   },
   {
     id: 'water',
-    emoji: '💧',
+    icon: 'water',
+    iconColor: '#4FC3F7',
     nameEn: 'Water Refill',
     nameEt: 'Vee täide',
-    descEn: 'Fresh water to keep your cat hydrated.',
-    descEt: 'Värske vesi, et kass oleks hüdreeritud.',
-    price: 10,
+    descEn: 'Fresh water to keep hydrated.',
+    descEt: 'Värske vesi hüdreeritud püsimiseks.',
+    price: 15,
     hungerRestore: 0,
     waterRestore: 40,
     happinessRestore: 5,
+    type: 'consumable',
+  },
+];
+
+const UPGRADE_ITEMS = [
+  {
+    id: 'feather_toy',
+    icon: 'color-wand-outline',
+    iconColor: '#9C27B0',
+    nameEn: 'Feather Toy',
+    nameEt: 'Sulest mänguasi',
+    descEn: 'Slows happiness decay by 15%',
+    descEt: 'Aeglustab õnne vähenemist 15%',
+    price: 150,
+    effect: 'happiness_decay_15',
+    type: 'upgrade',
+  },
+  {
+    id: 'laser_pointer',
+    icon: 'flashlight-outline',
+    iconColor: '#F44336',
+    nameEn: 'Laser Pointer',
+    nameEt: 'Laserkursor',
+    descEn: 'Slows happiness decay by 25%',
+    descEt: 'Aeglustab õnne vähenemist 25%',
+    price: 200,
+    effect: 'happiness_decay_25',
+    type: 'upgrade',
+  },
+  {
+    id: 'premium_bowl',
+    icon: 'wine-outline',
+    iconColor: '#2196F3',
+    nameEn: 'Premium Water Bowl',
+    nameEt: 'Premium veekauss',
+    descEn: 'Slows water decay by 20%',
+    descEt: 'Aeglustab vee vähenemist 20%',
+    price: 250,
+    effect: 'water_decay_20',
+    type: 'upgrade',
+  },
+  {
+    id: 'luxury_bed',
+    icon: 'bed-outline',
+    iconColor: '#FF9800',
+    nameEn: 'Luxury Cat Bed',
+    nameEt: 'Luksuslik kassivoodialso',
+    descEn: 'Slows ALL stat decay by 20%!',
+    descEt: 'Aeglustab KÕIKI näitajaid 20%!',
+    price: 400,
+    effect: 'all_decay_20',
+    type: 'upgrade',
+  },
+  {
+    id: 'scratching_post',
+    icon: 'grid-outline',
+    iconColor: '#795548',
+    nameEn: 'Scratching Post',
+    nameEt: 'Kratsimispost',
+    descEn: '+10 maximum happiness boost!',
+    descEt: '+10 maksimaalse õnne boost!',
+    price: 300,
+    effect: 'max_happiness_10',
+    type: 'upgrade',
+  },
+];
+
+const POWERUP_ITEMS = [
+  {
+    id: 'catnip',
+    icon: 'leaf-outline',
+    iconColor: '#4CAF50',
+    nameEn: 'Catnip Bundle',
+    nameEt: 'Kassimündi kimp',
+    descEn: 'Instant +40 happiness! One-time use.',
+    descEt: 'Kohe +40 õnne! Ühekordseks kasutamiseks.',
+    price: 100,
+    happinessRestore: 40,
+    type: 'powerup',
   },
 ];
 
 // ─── Item Card ────────────────────────────────────────────────────────────────
-function ShopItemCard({ item, coins, inventory, onBuy, getText, darkMode }) {
+function ShopItemCard({ item, coins, inventory, upgrades, onBuy, getText, darkMode }) {
   const canAfford = coins >= item.price;
   const owned = inventory[item.id] ?? 0;
+  const isUpgradeOwned = upgrades?.includes(item.id);
   const name = getText(item.nameEn, item.nameEt);
   const desc = getText(item.descEn, item.descEt);
 
   return (
     <View style={[styles.card, darkMode && styles.cardDark]}>
-      <Text style={styles.cardEmoji}>{item.emoji}</Text>
+      <View style={[styles.iconCircle, { backgroundColor: `${item.iconColor}20` }]}>
+        <Ionicons name={item.icon} size={36} color={item.iconColor} />
+      </View>
 
-      {owned > 0 && (
+      {item.type === 'consumable' && owned > 0 && (
         <View style={styles.ownedBadge}>
           <Text style={styles.ownedBadgeText}>x{owned}</Text>
+        </View>
+      )}
+
+      {item.type === 'upgrade' && isUpgradeOwned && (
+        <View style={[styles.ownedBadge, { backgroundColor: '#4CAF50' }]}>
+          <Text style={styles.ownedBadgeText}>✓</Text>
         </View>
       )}
 
       <Text style={[styles.cardName, darkMode && styles.textDark]} numberOfLines={2}>
         {name}
       </Text>
-      <Text style={[styles.cardDesc, darkMode && styles.descDark]} numberOfLines={2}>
+      <Text style={[styles.cardDesc, darkMode && styles.descDark]} numberOfLines={3}>
         {desc}
       </Text>
 
@@ -94,11 +218,16 @@ function ShopItemCard({ item, coins, inventory, onBuy, getText, darkMode }) {
           <Text style={styles.priceText}>{item.price}</Text>
         </View>
         <TouchableOpacity
-          style={[styles.buyButton, !canAfford && styles.buyButtonDisabled]}
+          style={[
+            styles.buyButton,
+            (!canAfford || isUpgradeOwned) && styles.buyButtonDisabled
+          ]}
           onPress={() => onBuy(item)}
-          disabled={!canAfford}
+          disabled={!canAfford || isUpgradeOwned}
         >
-          <Text style={styles.buyButtonText}>{getText('Buy', 'Osta')}</Text>
+          <Text style={styles.buyButtonText}>
+            {isUpgradeOwned ? getText('Owned', 'Omatud') : getText('Buy', 'Osta')}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -115,7 +244,9 @@ function ConfirmModal({ visible, item, coins, onConfirm, onCancel, getText, dark
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.modalOverlay}>
         <View style={[styles.confirmBox, darkMode && styles.confirmBoxDark]}>
-          <Text style={styles.confirmEmoji}>{item.emoji}</Text>
+          <View style={[styles.confirmIconCircle, { backgroundColor: `${item.iconColor}20` }]}>
+            <Ionicons name={item.icon} size={48} color={item.iconColor} />
+          </View>
           <Text style={[styles.confirmTitle, darkMode && styles.textDark]}>
             {getText('Buy', 'Osta')} {name}?
           </Text>
@@ -149,6 +280,7 @@ export default function ShopScreen() {
   const {
     coins, spendCoins,
     inventory, addToInventory,
+    upgrades, addUpgrade,
     getText, darkMode,
   } = useSettings();
 
@@ -173,8 +305,13 @@ export default function ShopScreen() {
     if (!selectedItem) return;
     const success = spendCoins(selectedItem.price);
     setConfirmVisible(false);
+    
     if (success) {
-      addToInventory(selectedItem.id, 1);
+      if (selectedItem.type === 'consumable' || selectedItem.type === 'powerup') {
+        addToInventory(selectedItem.id, 1);
+      } else if (selectedItem.type === 'upgrade') {
+        addUpgrade(selectedItem.id);
+      }
       showToast(`✅ ${getText('Bought', 'Ostetud')} ${getText(selectedItem.nameEn, selectedItem.nameEt)}!`);
     } else {
       Alert.alert(
@@ -219,33 +356,65 @@ export default function ShopScreen() {
         </Text>
       </View>
 
-      {/* ── Section Label ── */}
-      <Text style={[styles.sectionLabel, darkMode && styles.textDark]}>
-        {getText('🍽️ Food & Water', '🍽️ Toit ja vesi')}
-      </Text>
-
-      {/* ── Item Grid ── */}
       <ScrollView
-        contentContainerStyle={styles.grid}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {FOOD_ITEMS.map((item) => (
-          <ShopItemCard
-            key={item.id}
-            item={item}
-            coins={coins}
-            inventory={inventory}
-            onBuy={handleBuyPress}
-            getText={getText}
-            darkMode={darkMode}
-          />
-        ))}
+        {/* ── Food Section ── */}
+        <Text style={[styles.sectionLabel, darkMode && styles.textDark]}>
+          {getText('🍽️ Food & Water', '🍽️ Toit ja vesi')}
+        </Text>
+        <View style={styles.grid}>
+          {FOOD_ITEMS.map((item) => (
+            <ShopItemCard
+              key={item.id}
+              item={item}
+              coins={coins}
+              inventory={inventory}
+              upgrades={upgrades}
+              onBuy={handleBuyPress}
+              getText={getText}
+              darkMode={darkMode}
+            />
+          ))}
+        </View>
 
-        <View style={[styles.comingSoonCard, darkMode && styles.comingSoonCardDark]}>
-          <Text style={styles.comingSoonEmoji}>🔒</Text>
-          <Text style={[styles.comingSoonText, darkMode && styles.descDark]}>
-            {getText('More items coming soon!', 'Rohkem asju tulemas!')}
-          </Text>
+        {/* ── Upgrades Section ── */}
+        <Text style={[styles.sectionLabel, darkMode && styles.textDark]}>
+          {getText('⚡ Permanent Upgrades', '⚡ Püsivad täiendused')}
+        </Text>
+        <View style={styles.grid}>
+          {UPGRADE_ITEMS.map((item) => (
+            <ShopItemCard
+              key={item.id}
+              item={item}
+              coins={coins}
+              inventory={inventory}
+              upgrades={upgrades}
+              onBuy={handleBuyPress}
+              getText={getText}
+              darkMode={darkMode}
+            />
+          ))}
+        </View>
+
+        {/* ── Power-ups Section ── */}
+        <Text style={[styles.sectionLabel, darkMode && styles.textDark]}>
+          {getText('💥 Power-ups', '💥 Võimendajad')}
+        </Text>
+        <View style={styles.grid}>
+          {POWERUP_ITEMS.map((item) => (
+            <ShopItemCard
+              key={item.id}
+              item={item}
+              coins={coins}
+              inventory={inventory}
+              upgrades={upgrades}
+              onBuy={handleBuyPress}
+              getText={getText}
+              darkMode={darkMode}
+            />
+          ))}
         </View>
       </ScrollView>
 
@@ -320,12 +489,21 @@ const styles = StyleSheet.create({
   coinBarDark: { backgroundColor: '#3A3530' },
   coinBarEmoji: { fontSize: 22, marginRight: 8 },
   coinBalance: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  sectionLabel: { fontSize: 16, fontWeight: '700', color: '#555', paddingHorizontal: 20, marginBottom: 10 },
+  scrollContent: {
+    paddingBottom: 100,
+  },
+  sectionLabel: { 
+    fontSize: 16, 
+    fontWeight: '700', 
+    color: '#555', 
+    paddingHorizontal: 20, 
+    marginBottom: 10,
+    marginTop: 10,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 12,
-    paddingBottom: 30,
     justifyContent: 'space-between',
   },
   card: {
@@ -339,9 +517,17 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
     alignItems: 'center',
+    minHeight: 180,
   },
   cardDark: { backgroundColor: CARD_DARK },
-  cardEmoji: { fontSize: 42, marginBottom: 6 },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   ownedBadge: {
     position: 'absolute',
     top: 10,
@@ -353,7 +539,14 @@ const styles = StyleSheet.create({
   },
   ownedBadgeText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
   cardName: { fontSize: 14, fontWeight: '700', color: '#333', textAlign: 'center', marginBottom: 4 },
-  cardDesc: { fontSize: 11, color: '#888', textAlign: 'center', marginBottom: 10, lineHeight: 15 },
+  cardDesc: { 
+    fontSize: 11, 
+    color: '#888', 
+    textAlign: 'center', 
+    marginBottom: 10, 
+    lineHeight: 15,
+    flex: 1,
+  },
   cardBottom: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -374,23 +567,6 @@ const styles = StyleSheet.create({
   buyButton: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
   buyButtonDisabled: { backgroundColor: '#CCC' },
   buyButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  comingSoonCard: {
-    backgroundColor: CARD_BG,
-    borderRadius: 18,
-    padding: 14,
-    width: '48%',
-    marginBottom: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.5,
-    minHeight: 140,
-    borderWidth: 2,
-    borderColor: '#ddd',
-    borderStyle: 'dashed',
-  },
-  comingSoonCardDark: { backgroundColor: CARD_DARK, borderColor: '#555' },
-  comingSoonEmoji: { fontSize: 36, marginBottom: 8 },
-  comingSoonText: { fontSize: 12, color: '#888', textAlign: 'center' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -399,7 +575,14 @@ const styles = StyleSheet.create({
   },
   confirmBox: { backgroundColor: '#fff', borderRadius: 24, padding: 28, width: '80%', alignItems: 'center' },
   confirmBoxDark: { backgroundColor: '#3A3530' },
-  confirmEmoji: { fontSize: 52, marginBottom: 10 },
+  confirmIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
   confirmTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 6 },
   confirmDesc: { fontSize: 14, color: '#888', textAlign: 'center', marginBottom: 12 },
   confirmCoins: { backgroundColor: '#FFF3E0', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 20 },

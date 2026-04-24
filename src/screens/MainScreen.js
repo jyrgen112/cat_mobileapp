@@ -11,17 +11,18 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import LottieView from 'lottie-react-native';
 import SettingsModal from '../components/SettingsModal';
 import { useSettings } from '../context/SettingsContext';
 import { useNavigation } from '@react-navigation/native';
+import { SOUND_ASSETS } from '../utils/audio';
 
 const INVENTORY_ITEMS = [
+  // Original items
   {
     id: 'wet_food',
     emoji: '🥫',
     nameEn: 'Wet Cat Food',
-    nameEt: 'Marg kassitoit',
+    nameEt: 'Märg kassitoit',
     hungerRestore: 40,
     waterRestore: 0,
     happinessRestore: 5,
@@ -48,10 +49,56 @@ const INVENTORY_ITEMS = [
     id: 'water',
     emoji: '💧',
     nameEn: 'Water Refill',
-    nameEt: 'Vee taide',
+    nameEt: 'Vee täide',
     hungerRestore: 0,
     waterRestore: 40,
     happinessRestore: 5,
+  },
+  // New items from updated shop
+  {
+    id: 'cheap_kibble',
+    emoji: '🥣',
+    nameEn: 'Cheap Kibble',
+    nameEt: 'Odav kuivtoit',
+    hungerRestore: 5,
+    waterRestore: 0,
+    happinessRestore: 0,
+  },
+  {
+    id: 'standard_food',
+    emoji: '🥫',
+    nameEn: 'Standard Food',
+    nameEt: 'Tavaline toit',
+    hungerRestore: 10,
+    waterRestore: 0,
+    happinessRestore: 0,
+  },
+  {
+    id: 'gourmet_meal',
+    emoji: '🍖',
+    nameEn: 'Gourmet Meal',
+    nameEt: 'Gurmeetoit',
+    hungerRestore: 20,
+    waterRestore: 0,
+    happinessRestore: 10,
+  },
+  {
+    id: 'tasty_treats',
+    emoji: '🐟',
+    nameEn: 'Tasty Treats',
+    nameEt: 'Maitsvad maiused',
+    hungerRestore: 5,
+    waterRestore: 0,
+    happinessRestore: 20,
+  },
+  {
+    id: 'catnip',
+    emoji: '🌿',
+    nameEn: 'Catnip Bundle',
+    nameEt: 'Kassimündi kimp',
+    hungerRestore: 0,
+    waterRestore: 0,
+    happinessRestore: 40,
   },
 ];
 
@@ -100,25 +147,114 @@ function NeedBubble({ value, icon, darkMode }) {
   );
 }
 
-// ─── Animated Lottie Cat ──────────────────────────────────────────────────────
-function AnimatedLottieCat({ catStats }) {
-  const lottieRef = useRef(null);
-  const isHappy = catStats.happiness >= 60;
+// ─── Animated Cat Photo ───────────────────────────────────────────────────────
+function AnimatedCatPhoto({ selectedCat, catStats }) {
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+  const wiggleAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
   
-  const animationSource = isHappy
-    ? require('../../assets/cat-tail.json')
-    : require('../../assets/cat-idle.json');
+  const isHappy = catStats.happiness >= 60;
+  const isHungry = catStats.hunger < 30;
+
+  // Bounce animation when happy
+  useEffect(() => {
+    if (isHappy) {
+      const bounce = Animated.loop(
+        Animated.sequence([
+          Animated.timing(bounceAnim, {
+            toValue: -10,
+            duration: 400,
+            useNativeDriver: true,
+          }),
+          Animated.timing(bounceAnim, {
+            toValue: 0,
+            duration: 400,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      bounce.start();
+      return () => bounce.stop();
+    } else {
+      bounceAnim.setValue(0);
+    }
+  }, [isHappy]);
+
+  // Wiggle animation when hungry
+  useEffect(() => {
+    if (isHungry) {
+      const wiggle = Animated.loop(
+        Animated.sequence([
+          Animated.timing(wiggleAnim, {
+            toValue: -5,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(wiggleAnim, {
+            toValue: 5,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(wiggleAnim, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      wiggle.start();
+      return () => wiggle.stop();
+    } else {
+      wiggleAnim.setValue(0);
+    }
+  }, [isHungry]);
+
+  // Pulse slightly when idle
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 1.05,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, []);
 
   return (
-    <View style={styles.catWrapper}>
-      <LottieView
-        ref={lottieRef}
-        source={animationSource}
-        autoPlay
-        loop
-        style={styles.lottieAnimation}
-      />
-    </View>
+    <Animated.View
+      style={[
+        styles.catPhotoContainer,
+        {
+          transform: [
+            { translateY: bounceAnim },
+            { rotate: wiggleAnim.interpolate({
+              inputRange: [-5, 5],
+              outputRange: ['-3deg', '3deg'],
+            })},
+            { scale: scaleAnim },
+          ],
+        },
+      ]}
+    >
+      {selectedCat?.imageUrl ? (
+        <Image
+          source={{ uri: selectedCat.imageUrl }}
+          style={styles.catPhoto}
+          resizeMode="contain"
+        />
+      ) : (
+        <Text style={styles.catEmoji}>🐱</Text>
+      )}
+    </Animated.View>
   );
 }
 
@@ -196,7 +332,15 @@ export default function MainScreen() {
     inventory, useItemOnCat, giveWater,
     selectedCat,
     darkMode, getText,
+    playMusic,
   } = useSettings();
+
+  // Start background music when component mounts
+  useEffect(() => {
+    if (SOUND_ASSETS?.song2) {
+      playMusic(SOUND_ASSETS.song2); // Use happy.mp3 (no spaces)
+    }
+  }, []);
 
   const bgColor = darkMode ? '#5A4A2F' : '#B8A06F';
 
@@ -300,9 +444,9 @@ export default function MainScreen() {
           </View>
         </TouchableOpacity>
 
-        {/* ── Animated Lottie cat ── */}
+        {/* ── Animated cat photo ── */}
         <View style={styles.catArea} pointerEvents="none">
-          <AnimatedLottieCat catStats={catStats} />
+          <AnimatedCatPhoto selectedCat={selectedCat} catStats={catStats} />
         </View>
 
         <View style={styles.floor} />
@@ -460,9 +604,26 @@ const styles = StyleSheet.create({
   fridgePlaceholder:    { width: 120, height: 150 },
   waterBowlPlaceholder: { width: 92,  height: 66  },
 
-  catArea: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', paddingBottom: 120, paddingRight: -70, zIndex: 10 },
-  catWrapper: { alignItems: 'center', justifyContent: 'center' },
-  lottieAnimation: { width: 280, height: 280 },
+  catArea: { 
+    flex: 1, 
+    justifyContent: 'center', 
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  catPhotoContainer: {
+    width: 280,
+    height: 280,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  catPhoto: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 20,
+  },
+  catEmoji: {
+    fontSize: 200,
+  },
 
   floor: {
     position: 'absolute',

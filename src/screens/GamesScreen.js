@@ -37,7 +37,8 @@ export default function GamesScreen() {
     {
       id: 'memory',
       title: getText('Memory', 'Mälu'),
-      image: require('../../assets/f9adfa6a-4726-4207-a4ca-e8160530cdf7.png'),
+      emoji: '🐱🐟🧶🎾', // Cat-related emojis instead of image
+      useEmoji: true,
       imageScale: 1.3,
       ready: true,
     },
@@ -51,15 +52,17 @@ export default function GamesScreen() {
     {
       id: 'guess_mood',
       title: getText('Guess Mood', 'Arva Tuju'),
-      image: require('../../assets/1000_F_428638430_BoPn10MwTQqMsfGIuBgh8wXpNpIapBKq.jpg'),
-      imageScale: 1.5,
+      // SWAPPED: Now uses mood emojis
+      image: require('../../assets/istockphoto-1174824467-612x612.jpg'),
+      imageScale: 1.35,
       ready: true,
     },
     {
       id: 'match_cats',
       title: getText('Match Cats', 'Sobita Kassid'),
-      image: require('../../assets/istockphoto-1174824467-612x612.jpg'),
-      imageScale: 1.35,
+      // SWAPPED: Now uses cat images
+      image: require('../../assets/1000_F_428638430_BoPn10MwTQqMsfGIuBgh8wXpNpIapBKq.jpg'),
+      imageScale: 1.5,
       ready: true,
     },
   ];
@@ -77,6 +80,7 @@ export default function GamesScreen() {
       </View>
     );
   }
+
   if (activeGame === 'catch_toys') {
     return (
       <View style={styles.fullScreen}>
@@ -84,6 +88,7 @@ export default function GamesScreen() {
       </View>
     );
   }
+
   if (activeGame === 'memory') {
     return (
       <View style={styles.fullScreen}>
@@ -91,6 +96,7 @@ export default function GamesScreen() {
       </View>
     );
   }
+
   if (activeGame === 'maze') {
     return (
       <View style={styles.fullScreen}>
@@ -98,6 +104,7 @@ export default function GamesScreen() {
       </View>
     );
   }
+
   if (activeGame === 'guess_mood') {
     return (
       <View style={styles.fullScreen}>
@@ -105,6 +112,7 @@ export default function GamesScreen() {
       </View>
     );
   }
+
   if (activeGame === 'match_cats') {
     return (
       <View style={styles.fullScreen}>
@@ -159,15 +167,21 @@ export default function GamesScreen() {
                   game.id === 'maze' && styles.mazeImageFrame,
                 ]}
               >
-                <Image
-                  source={game.image}
-                  style={[styles.gameImage, { transform: [{ scale: game.imageScale ?? 1.3 }] }]}
-                  resizeMode="cover"
-                />
+                {game.useEmoji ? (
+                  <Text style={styles.emojiGrid}>{game.emoji}</Text>
+                ) : (
+                  <Image
+                    source={game.image}
+                    style={[styles.gameImage, { transform: [{ scale: game.imageScale ?? 1.3 }] }]}
+                    resizeMode="cover"
+                  />
+                )}
               </View>
+
               <Text style={[styles.gameTitle, { color: textColor }]}>
                 {game.title}
               </Text>
+
               {!game.ready && (
                 <Text style={styles.comingSoonBadge}>
                   {getText('Coming Soon', 'Tulemas')}
@@ -266,6 +280,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     marginBottom: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   catchToysImageFrame: {
     width: 94,
@@ -274,6 +290,7 @@ const styles = StyleSheet.create({
   },
   memoryImageFrame: {
     width: 92,
+    backgroundColor: 'rgba(255,182,193,0.2)',
   },
   mazeImageFrame: {
     width: 92,
@@ -281,6 +298,11 @@ const styles = StyleSheet.create({
   gameImage: {
     width: '100%',
     height: '100%',
+  },
+  emojiGrid: {
+    fontSize: 32,
+    textAlign: 'center',
+    lineHeight: 40,
   },
   gameTitle: {
     fontSize: 14,
